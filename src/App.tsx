@@ -585,8 +585,6 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const filePicker = useRef<HTMLInputElement>(null)
   const messageInput = useRef<HTMLInputElement>(null)
   const transcript = useRef<HTMLDivElement>(null)
-  const transcriptContent = useRef<HTMLDivElement>(null)
-  const scrollThumb = useRef<HTMLSpanElement>(null)
   const micButton = useRef<HTMLButtonElement>(null)
   const wasRecording = useRef(false)
   const copy = threadCopy[topic.id]
@@ -596,32 +594,12 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
     setSelected({ message, own })
   }
   const status = recorder.error || note
-  function syncTranscriptThumb() {
-    const scroll = transcript.current
-    const thumb = scrollThumb.current
-    if (!scroll || !thumb) return
-    const range = scroll.scrollHeight - scroll.clientHeight
-    thumb.hidden = range <= 1 || scroll.clientHeight <= 16
-    if (thumb.hidden) return
-    const track = scroll.clientHeight - 16
-    const height = Math.min(track, Math.max(24, track * scroll.clientHeight / scroll.scrollHeight))
-    thumb.style.height = `${height}px`
-    thumb.style.transform = `translateY(${Math.max(0, Math.min(1, scroll.scrollTop / range)) * (track - height)}px)`
-  }
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
     const scroll = transcript.current
     if (scroll) scroll.scrollTop = scroll.scrollHeight
-    syncTranscriptThumb()
   }, [messages.length, recorder.state, Boolean(reference)])
-  useEffect(() => {
-    if (!transcript.current || !transcriptContent.current) return
-    const observer = new ResizeObserver(syncTranscriptThumb)
-    observer.observe(transcript.current)
-    observer.observe(transcriptContent.current)
-    return () => observer.disconnect()
-  }, [])
   useEffect(() => {
     if (recorder.state !== 'idle') { wasRecording.current = true; return }
     if (!wasRecording.current) return
@@ -673,9 +651,8 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
         </div>}
       </header>
 
-      <div className="relative flex min-h-0 flex-1">
-        <div ref={transcript} onScroll={syncTranscriptThumb} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] focus-visible:-outline-offset-2">
-        <div ref={transcriptContent} className="mt-auto flex flex-col gap-4">
+      <div ref={transcript} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden focus-visible:-outline-offset-2">
+        <div className="mt-auto flex flex-col gap-4">
           <p className="text-center text-[14px]/5 tracking-[-0.08px] text-muted">21 ноября</p>
           <ThreadBubble first message={{ text: copy[0], time: '18:42' }} onActions={openActions} />
           <ThreadBubble own message={{ text: copy[1], time: '18:44' }} onActions={openActions} />
@@ -686,8 +663,6 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           {threadHistory[topic.id].map((text, index) => <ThreadBubble key={text} own={index % 2 === 0} message={{ text, time: `18:${48 + index * 2}` }} onActions={openActions} />)}
           {messages.map((message, index) => <ThreadBubble key={index} own message={message} onActions={openActions} onVideoPlay={() => setVideoToast({ author: message.reference?.mode === 'forward' ? message.reference.author : 'Вы', time: message.time })} />)}
         </div>
-        </div>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-2 right-[3px] w-[3px] rounded-full bg-[#242426]"><span ref={scrollThumb} hidden className="absolute inset-x-0 top-0 rounded-full bg-[#75757d]" /></div>
       </div>
       {videoToast && <div className="absolute inset-x-3 top-[190px] z-10 flex items-center gap-2 rounded-full bg-[#29292c] px-3">
         <Icon name="videoToast" /><span role="status" className={`${sf} flex min-w-0 flex-1 flex-wrap gap-x-2 py-2 text-xs`}>{videoToast.author}<span className="text-muted">в {videoToast.time}</span></span>
