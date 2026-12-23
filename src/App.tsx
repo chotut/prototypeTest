@@ -664,6 +664,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void; onForward: (topicId: number, message: ThreadMessage) => void;
 }) {
   const [draft, setDraft] = useState('')
+  const [messageKeyboard, setMessageKeyboard] = useState(false)
   const [attachment, setAttachment] = useState<File>()
   const [note, setNote] = useState('')
   const [options, setOptions] = useState(false)
@@ -678,6 +679,8 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const optionGroup = useRef<HTMLDivElement>(null)
   const filePicker = useRef<HTMLInputElement>(null)
   const messageInput = useRef<HTMLInputElement>(null)
+  const messageForm = useRef<HTMLFormElement>(null)
+  const messageKeys = useRef<HTMLDivElement>(null)
   const transcript = useRef<HTMLDivElement>(null)
   const micButton = useRef<HTMLButtonElement>(null)
   const wasRecording = useRef(false)
@@ -688,12 +691,26 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
     setSelected(selection)
   }
   const status = recorder.error || note
+  const keyboardOpen = messageKeyboard && recorder.state === 'idle'
+
+  function openMessageKeyboard() {
+    if (!hasNativeKeyboard()) setMessageKeyboard(true)
+  }
+
+  function closeMessageKeyboard() {
+    setMessageKeyboard(false)
+    messageInput.current?.blur()
+    if (messageKeys.current?.contains(document.activeElement)) {
+      messageInput.current?.focus({ preventScroll: true })
+      setMessageKeyboard(false)
+    }
+  }
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
     const scroll = transcript.current
     if (scroll) scroll.scrollTop = scroll.scrollHeight
-  }, [messages.length, recorder.state, Boolean(reference)])
+  }, [messages.length, recorder.state, Boolean(reference), keyboardOpen])
   useEffect(() => {
     if (recorder.state !== 'idle') { wasRecording.current = true; return }
     if (!wasRecording.current) return
@@ -715,7 +732,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   }, [videoToast])
 
   return (
-    <main aria-labelledby="thread-title" className="relative col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-x-clip bg-[#121213] pb-[104px]">
+    <main aria-labelledby="thread-title" className={`relative col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-x-clip bg-[#121213] ${keyboardOpen ? '' : 'pb-[104px]'}`}>
       {options && <div aria-hidden="true" className="absolute inset-0 z-20" onPointerDown={() => { setOptions(false); more.current?.focus() }} />}
       <header className="relative z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl" onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOptions(false)
@@ -765,8 +782,8 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
       {recorder.state !== 'idle' ? <ThreadRecorder recorder={recorder} onSend={clip => {
         onSend({ text: draft.trim(), attachment, clip, reference, time: threadTime() })
         setReference(undefined); setDraft(''); setAttachment(undefined)
-      }} /> : <form className="relative mx-2 shrink-0" onKeyDown={event => {
-        if (event.key === 'Escape') { setAttachMenu(false); setStickerMenu(false) }
+      }} /> : <form ref={messageForm} className="relative mx-2 shrink-0" onKeyDown={event => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) { setAttachMenu(false); setStickerMenu(false); if (keyboardOpen) closeMessageKeyboard() }
       }} onSubmit={event => {
         event.preventDefault()
         if (!hasDraft) return
@@ -794,7 +811,9 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
             <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="paperclip" /></span>
           </button>
           <div data-text-entry className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
-            <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted focus-visible:outline-none" style={{ fontVariationSettings: '"wdth" 100' }} />
+            <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} onFocus={openMessageKeyboard} onClick={openMessageKeyboard} onBlur={event => {
+              if (!messageKeys.current?.contains(event.relatedTarget)) setMessageKeyboard(false)
+            }} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted focus-visible:outline-none" style={{ fontVariationSettings: '"wdth" 100' }} />
             <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
           {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
@@ -810,6 +829,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           {['👍', '❤️', '👏', '😊', '🌊'].map(sticker => <button type="button" key={sticker} className="size-11 rounded-full text-xl hover:bg-white/10" onClick={() => { setDraft(current => `${current} ${sticker}`.trimStart()); setStickerMenu(false); messageInput.current?.focus() }}>{sticker}</button>)}
         </div>}
       </form>}
+      {keyboardOpen && <ScreenKeyboard keyboardRef={messageKeys} className="relative z-40 mt-2 max-h-[46dvh] shrink-0 overflow-y-auto" onKey={key => typeScreenKey(messageInput.current, draft, key, setDraft)} onClose={closeMessageKeyboard} onExit={() => setMessageKeyboard(false)} inputRef={messageInput} actionLabel="Отправить" actionDisabled={!hasDraft} onAction={() => messageForm.current?.requestSubmit()} />}
       {selected && <MessageActions selected={selected} topicId={topic.id} onClose={() => setSelected(undefined)} onReference={value => {
         setSelected(undefined); setReference(value)
         requestAnimationFrame(() => messageInput.current?.focus())
@@ -821,6 +841,45 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
 }
 
 const keyboardRows = ['йцукенгшщзх', 'фывапролджэ', 'ячсмитьбю']
+
+function hasNativeKeyboard() {
+  return navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+}
+
+function typeScreenKey(input: HTMLInputElement | null, value: string, key: string, update: (text: string) => void) {
+  if (!input) return
+  const start = input.selectionStart ?? value.length
+  const end = input.selectionEnd ?? start
+  const from = key === '⌫' && start === end ? Math.max(0, start - 1) : start
+  const insert = key === '⌫' ? '' : key
+  update(value.slice(0, from) + insert + value.slice(end))
+  const cursor = from + insert.length
+  requestAnimationFrame(() => input.setSelectionRange(cursor, cursor))
+}
+
+function ScreenKeyboard({ keyboardRef, inputRef, className, onKey, onClose, onExit, actionLabel, actionDisabled, onAction }: {
+  keyboardRef: React.RefObject<HTMLDivElement | null>; inputRef: React.RefObject<HTMLInputElement | null>; className: string;
+  onKey: (key: string) => void; onClose: () => void; onExit: () => void; actionLabel: string; actionDisabled?: boolean; onAction: () => void
+}) {
+  return <div ref={keyboardRef} role="group" aria-label="Экранная клавиатура" onMouseDown={event => event.preventDefault()} onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== inputRef.current) onExit()
+  }} onKeyDown={event => {
+    if (event.key === 'Escape') onClose()
+  }} className={`flex w-full flex-col gap-1.5 border-t border-white/10 bg-[#242426] px-1.5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] ${className}`}>
+    {keyboardRows.map((row, index) => (
+      <div key={row} className="flex gap-1">
+        {[...row, ...(index === 2 ? ['⌫'] : [])].map(key => (
+          <button type="button" key={key} aria-label={key === '⌫' ? 'Удалить символ' : key} onClick={() => onKey(key)} className="min-h-11 min-w-0 flex-1 rounded-md bg-[#404044] text-[16px] active:bg-[#626269]">{key}</button>
+        ))}
+      </div>
+    ))}
+    <div className="flex gap-1">
+      {actionLabel === 'Отправить' && <button type="button" aria-label="Скрыть клавиатуру" onClick={onClose} className="min-h-11 px-2 rounded-md bg-[#404044] text-[14px]">Скрыть</button>}
+      <button type="button" onClick={() => onKey(' ')} className="min-h-11 flex-1 rounded-md bg-[#404044] text-[14px]">Пробел</button>
+      <button type="button" disabled={actionDisabled} onClick={onAction} className="min-h-11 min-w-24 rounded-md bg-[#275da6] px-3 text-[14px] disabled:bg-[#404044]">{actionLabel}</button>
+    </div>
+  </div>
+}
 
 export default function App() {
   const [settings, setSettings] = useState<Record<number, TopicState>>({})
@@ -911,25 +970,12 @@ export default function App() {
   }
 
   function openSearchKeyboard() {
-    const nativeKeyboard = navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
-    if (!nativeKeyboard) setSearchKeyboard(true)
+    if (!hasNativeKeyboard()) setSearchKeyboard(true)
   }
 
   function closeSearchKeyboard() {
     setSearchKeyboard(false)
     searchRef.current?.blur()
-  }
-
-  function typeSearchKey(key: string) {
-    const input = searchRef.current
-    if (!input) return
-    const start = input.selectionStart ?? query.length
-    const end = input.selectionEnd ?? start
-    const from = key === '⌫' && start === end ? Math.max(0, start - 1) : start
-    const insert = key === '⌫' ? '' : key
-    setQuery(query.slice(0, from) + insert + query.slice(end))
-    const cursor = from + insert.length
-    requestAnimationFrame(() => input.setSelectionRange(cursor, cursor))
   }
 
   useEffect(() => {
@@ -1050,23 +1096,7 @@ export default function App() {
       )}
       {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => setThreadMessages(current => ({ ...current, [threadId]: [...(current[threadId] ?? []), message] }))} onForward={(destination, message) => setThreadMessages(current => ({ ...current, [destination]: [...(current[destination] ?? []), message] }))} />}
       {showTopics && threadId === null && searchKeyboard ? (
-        <div ref={keyboardRef} role="group" aria-label="Экранная клавиатура" onMouseDown={event => event.preventDefault()} onBlur={event => {
-          if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== searchRef.current) setSearchKeyboard(false)
-        }} onKeyDown={event => {
-          if (event.key === 'Escape') closeSearchKeyboard()
-        }} className="col-start-1 row-start-1 z-40 flex w-full flex-col gap-1.5 self-end border-t border-white/10 bg-[#242426] px-1.5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
-          {keyboardRows.map((row, index) => (
-            <div key={row} className="flex gap-1">
-              {[...row, ...(index === 2 ? ['⌫'] : [])].map(key => (
-                <button type="button" key={key} aria-label={key === '⌫' ? 'Удалить символ' : key} onClick={() => typeSearchKey(key)} className="min-h-11 min-w-0 flex-1 rounded-md bg-[#404044] text-[16px] active:bg-[#626269]">{key}</button>
-              ))}
-            </div>
-          ))}
-          <div className="flex gap-1">
-            <button type="button" onClick={() => typeSearchKey(' ')} className="min-h-11 flex-1 rounded-md bg-[#404044] text-[14px]">Пробел</button>
-            <button type="button" onClick={closeSearchKeyboard} className="min-h-11 min-w-24 rounded-md bg-[#275da6] px-3 text-[14px]">Найти</button>
-          </div>
-        </div>
+        <ScreenKeyboard keyboardRef={keyboardRef} inputRef={searchRef} className="col-start-1 row-start-1 z-40 self-end" onKey={key => typeScreenKey(searchRef.current, query, key, setQuery)} onClose={closeSearchKeyboard} onExit={() => setSearchKeyboard(false)} actionLabel="Найти" onAction={closeSearchKeyboard} />
       ) : <Toolbar onHome={() => threadId !== null ? closeThread() : showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />}
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
