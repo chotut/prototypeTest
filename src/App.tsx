@@ -4,6 +4,25 @@ const assetPathPrefix = '/assets'
 const icons = {
   back: 'dd73059ac96dc743.svg',
   threadMore: 'f8c36cfcf94a4049.svg',
+  threadMoreActive: '67434d625708bbd9.svg',
+  reply: '4093a375175e2c22.svg',
+  quote: '660b77911d8c2326.svg',
+  forward: '14fabd0c7522dbb1.svg',
+  send: '36abb899cd29c0cc.svg',
+  recordingDot: 'a9d4b002036dd37e.svg',
+  lockedDot: '8d10a75a29d9f34b.svg',
+  cancelSwipe: 'e213b64d66a8be65.svg',
+  recordingButton: 'f0bd5defa703ca61.svg',
+  lock: '70791f78e037f7f8.svg',
+  swipeUp: '9acbd3925b6c05ff.svg',
+  trash: '2b0ba2b95907660f.svg',
+  audioPlay: '2959e8dff96f4bea.svg',
+  stop: '0e189f27872ee82f.svg',
+  camera: 'd986e9b66b9d9dd3.svg',
+  videoPlay: '38e346bf7624440d.svg',
+  videoPause: 'efd91192f4438a17.svg',
+  close: '91773954f325f909.svg',
+  videoToast: '8c0b2277467aed0c.svg',
   composerCircle: '0550f816ad5c1166.svg',
   paperclip: '21b09b2df4a4eca8.svg',
   sticker: 'a9e809c8c4a15f52.svg',
@@ -170,7 +189,193 @@ function Toolbar({ onHome }: { onHome: () => void }) {
   )
 }
 
-type ThreadMessage = { text: string; time: string; attachment?: File }
+type ThreadReference = { author: string; text: string; mode: 'reply' | 'quote' | 'forward' }
+type ThreadClip = { blob: Blob; kind: 'audio' | 'video'; duration: number }
+type ThreadMessage = { text: string; time: string; attachment?: File; reference?: ThreadReference; clip?: ThreadClip }
+type RecordingSession = { recorder?: MediaRecorder; stream?: MediaStream; started: number; finishing?: boolean }
+const threadActions = [
+  ['reply', 'Ответить'],
+  ['quote', 'Цитировать фрагмент'],
+  ['forward', 'Переслать'],
+] as const
+const threadTime = () => new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date())
+const mediaTime = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`
+
+function ThreadReferenceCard({ value }: { value: ThreadReference }) {
+  return <blockquote className="mb-1 min-w-0 rounded-lg border-l-[3px] border-[#dff8e5] bg-panel px-2 py-1.5 font-roboto text-[12px]/4 tracking-[0.4px] text-muted" style={{ fontVariationSettings: '"wdth" 100' }}>
+    <p className="truncate font-[family-name:'Roboto:Medium'] font-medium">{value.mode === 'forward' ? 'Переслано от ' : ''}{value.author}</p>
+    <p className="truncate">{value.text}</p>
+  </blockquote>
+}
+
+function ClipPlayer({ clip, preview = false, onVideoPlay }: { clip: ThreadClip; preview?: boolean; onVideoPlay?: () => void }) {
+  const [url, setUrl] = useState('')
+  const [playing, setPlaying] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const [failed, setFailed] = useState(false)
+  const player = useRef<HTMLMediaElement | null>(null)
+  useEffect(() => {
+    const next = URL.createObjectURL(clip.blob)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [clip])
+  const mediaProps = {
+    src: url || undefined,
+    preload: 'metadata',
+    onPlay: () => { setPlaying(true); if (clip.kind === 'video') onVideoPlay?.() },
+    onPause: () => setPlaying(false),
+    onEnded: () => { setPlaying(false); setElapsed(0) },
+    onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => setElapsed(event.currentTarget.currentTime),
+    onError: () => setFailed(true),
+  }
+  if (failed) return <p role="status" className="text-sm text-muted">Не удалось воспроизвести запись.</p>
+  const video = clip.kind === 'video'
+  const toggle = () => {
+    const element = player.current
+    if (!element) return
+    if (element.paused) void element.play().catch(() => setFailed(true))
+    else element.pause()
+  }
+  return <div className={video ? `relative mx-auto aspect-square w-40 max-w-full rounded-full bg-black ${preview ? 'mb-2' : ''}` : 'flex min-w-0 items-center gap-1'}>
+    {video ? <>
+      <Image file="307b116312d9f249.svg" className="absolute left-1/2 top-1/2 max-w-none -translate-1/2" />
+      <Image file="104e1f31cf4289e7.svg" className="absolute right-0 top-0 max-w-none" />
+      <video {...mediaProps} ref={element => { player.current = element }} playsInline className="absolute inset-[3px] size-[calc(100%-6px)] rounded-full object-cover" />
+    </> : <audio {...mediaProps} ref={element => { player.current = element }} />}
+    <button type="button" aria-label={playing ? 'Поставить на паузу' : video ? 'Воспроизвести видео' : 'Воспроизвести аудио'} onClick={toggle} className={`grid size-11 shrink-0 place-items-center rounded-full bg-black/60 ${video ? 'absolute inset-0 m-auto' : ''}`}><Icon name={playing ? 'videoPause' : video ? 'videoPlay' : 'audioPlay'} /></button>
+    {!video && <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-[2px] overflow-hidden">{[2, 4, 9, 14, 8, 4, 2, 4, 10, 16, 20, 16, 11, 8, 4, 2, 4, 6, 3, 2].map((height, i) => <span key={i} className={`w-0.5 shrink-0 rounded-full ${i / 20 < elapsed / clip.duration ? 'bg-ink' : 'bg-muted'}`} style={{ height }} />)}</div>}
+    <span className={`${sf} whitespace-nowrap text-xs text-ink ${video ? 'absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-2' : ''}`}>{mediaTime(playing ? elapsed : clip.duration)}</span>
+  </div>
+}
+
+function useThreadRecorder() {
+  const [state, setState] = useState<'idle' | 'requesting' | 'recording' | 'locked' | 'preview'>('idle')
+  const [kind, setKind] = useState<ThreadClip['kind']>('audio')
+  const [elapsed, setElapsed] = useState(0)
+  const [clip, setClip] = useState<ThreadClip>()
+  const [stream, setStream] = useState<MediaStream>()
+  const [error, setError] = useState('')
+  const session = useRef<RecordingSession | null>(null)
+  const stop = (discard = false) => {
+    const current = session.current
+    if (current?.recorder && !discard) {
+      if (!current.finishing && current.recorder.state !== 'inactive') { current.finishing = true; current.recorder.stop() }
+      return
+    }
+    session.current = null
+    if (current?.recorder && current.recorder.state !== 'inactive') current.recorder.stop()
+    current?.stream?.getTracks().forEach(track => track.stop())
+    setStream(undefined)
+    setClip(undefined)
+    setState('idle')
+  }
+  useEffect(() => () => {
+    const current = session.current
+    session.current = null
+    if (current?.recorder && current.recorder.state !== 'inactive') current.recorder.stop()
+    current?.stream?.getTracks().forEach(track => track.stop())
+  }, [])
+  useEffect(() => {
+    if (state !== 'recording' && state !== 'locked') return
+    const timer = window.setInterval(() => {
+      if (!session.current) return
+      const seconds = (Date.now() - session.current.started) / 1000
+      setElapsed(seconds)
+      if (seconds >= 60) stop()
+    }, 50)
+    return () => window.clearInterval(timer)
+  }, [state])
+  async function start(nextKind: ThreadClip['kind']) {
+    if (session.current) return
+    setError('')
+    setKind(nextKind)
+    setElapsed(0)
+    setState('requesting')
+    const current: RecordingSession = { started: 0 }
+    session.current = current
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error()
+      const input = await navigator.mediaDevices.getUserMedia({ audio: true, video: nextKind === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } } : false })
+      if (session.current !== current) { input.getTracks().forEach(track => track.stop()); return }
+      current.stream = input
+      const recorder = new MediaRecorder(input)
+      current.recorder = recorder
+      const pieces: Blob[] = []
+      recorder.ondataavailable = event => { if (event.data.size) pieces.push(event.data) }
+      recorder.onstop = () => {
+        input.getTracks().forEach(track => track.stop())
+        if (session.current !== current) return
+        session.current = null
+        setStream(undefined)
+        if (!pieces.length) { setError('Запись не получилась. Попробуйте ещё раз.'); setState('idle'); return }
+        setClip({ blob: new Blob(pieces, { type: recorder.mimeType || pieces[0].type }), kind: nextKind, duration: (Date.now() - current.started) / 1000 })
+        setState('preview')
+      }
+      recorder.onerror = () => {
+        if (session.current === current) { stop(true); setError('Не удалось завершить запись.') }
+      }
+      current.started = Date.now()
+      recorder.start()
+      setStream(input)
+      setState('recording')
+    } catch {
+      if (session.current === current) {
+        stop(true)
+        setError(nextKind === 'video' ? 'Камера или микрофон недоступны. Проверьте разрешения браузера.' : 'Микрофон недоступен. Проверьте разрешения браузера.')
+      }
+    }
+  }
+  return { state, kind, elapsed, clip, stream, error, setError, start, stop, lock: () => setState('locked') }
+}
+
+function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useThreadRecorder>; onSend: (clip: ThreadClip) => void }) {
+  const { state, kind, elapsed, clip, stream, stop } = recorder
+  const camera = useRef<HTMLVideoElement>(null)
+  const gesture = useRef<{ x: number; y: number } | null>(null)
+  const swiped = useRef(false)
+  useEffect(() => {
+    if (camera.current) camera.current.srcObject = stream ?? null
+  }, [stream])
+  return <div className="relative z-20 mx-2 shrink-0">
+    {state === 'preview' && clip ? <>
+      {clip.kind === 'video' && <ClipPlayer clip={clip} preview />}
+      <div className="flex min-h-14 items-center gap-2 rounded-full bg-panel px-2">
+        <button type="button" aria-label="Удалить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#29292c]" onClick={() => stop(true)}><Icon name="trash" /></button>
+        <div className="min-w-0 flex-1">{clip.kind === 'audio' ? <ClipPlayer clip={clip} preview /> : <p className="text-sm">Видео · {mediaTime(clip.duration)}</p>}</div>
+        <button type="button" aria-label="Отправить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a9d3b]" onClick={() => { onSend(clip); stop(true) }}><Icon name="send" /></button>
+      </div>
+    </> : <>
+      {kind === 'video' && stream && <video ref={camera} muted autoPlay playsInline aria-label="Предпросмотр камеры" className="mx-auto mb-2 size-40 rounded-full border-2 border-[#0cc44d] object-cover" />}
+      <div className="relative flex min-h-14 items-center gap-1 rounded-full bg-panel px-3">
+        {state === 'requesting' ? <p role="status" className="min-w-0 flex-1 text-sm">Ожидание разрешения…</p> : <>
+          <Icon name={state === 'locked' ? 'lockedDot' : 'recordingDot'} />
+          <span className="shrink-0 font-roboto text-[13px]/5 tabular-nums">{mediaTime(elapsed)},{String(Math.floor(elapsed % 1 * 100)).padStart(2, '0')}</span>
+        </>}
+        <button type="button" aria-label="Отменить запись" onClick={() => stop(true)} className="flex min-h-11 items-center gap-1 rounded-full px-1 text-[13px] text-muted">
+          {state === 'recording' && <Icon name="cancelSwipe" />}{state === 'recording' ? 'Влево — отмена' : 'Отмена'}
+        </button>
+        {state !== 'requesting' && <div className="absolute right-0 top-1/2 grid size-16 -translate-y-1/2 place-items-center">
+          {state === 'recording' && <button type="button" aria-label="Зафиксировать запись" onClick={recorder.lock} className="absolute bottom-full mb-2 grid min-h-11 min-w-11 place-items-center rounded-full bg-[#253528] p-1"><Icon name="lock" /><Icon name="swipeUp" /></button>}
+          <button type="button" aria-label="Остановить запись" onClick={event => {
+            if (event.detail && swiped.current) { swiped.current = false; return }
+            stop()
+          }} onPointerDown={event => {
+            swiped.current = false
+            gesture.current = { x: event.clientX, y: event.clientY }; event.currentTarget.setPointerCapture(event.pointerId)
+          }} onPointerUp={event => {
+            const start = gesture.current
+            gesture.current = null
+            if (!start || state !== 'recording') return
+            if (start.x - event.clientX > 36) { swiped.current = true; stop(true) }
+            else if (start.y - event.clientY > 28) { swiped.current = true; recorder.lock() }
+          }} className="relative grid size-14 touch-none place-items-center rounded-full bg-[#0cc44d]">
+            {state === 'recording' && kind === 'audio' ? <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2"><Icon name="recordingButton" /></span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
+          </button>
+        </div>}
+      </div>
+    </>}
+  </div>
+}
 
 function ThreadAvatar({ community = false }: { community?: boolean }) {
   const mask = community ? '7d1c34db832e19c5.svg' : 'e608f23c452bbd35.svg'
@@ -182,16 +387,21 @@ function ThreadAvatar({ community = false }: { community?: boolean }) {
   )
 }
 
-function ThreadBubble({ message, own = false, first = false, grouped = false }: { message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean }) {
+function ThreadBubble({ message, own = false, first = false, grouped = false, onActions, onVideoPlay }: { message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean; onActions: (message: ThreadMessage, own: boolean) => void; onVideoPlay?: () => void }) {
   return (
     <div className={`flex ${own ? 'justify-end pl-8' : grouped ? 'pr-8 pl-10' : 'gap-2 pr-8'}`}>
       {!own && !grouped && <ThreadAvatar />}
       <div className={`flex min-w-0 flex-col items-start gap-1 ${own || grouped || !first ? 'w-full max-w-64' : ''}`}>
         {!own && !grouped && <p className={`${sf} flex flex-wrap gap-x-1 text-[12px]/4 text-muted`}><span>Марина Волкова</span><span>Админ</span></p>}
         <div className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : 'bg-[#d6d6e512]'} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
-          {message.text && <p className="text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</p>}
+          {message.reference && <ThreadReferenceCard value={message.reference} />}
+          {message.text && <button type="button" aria-haspopup="dialog" onContextMenu={event => { event.preventDefault(); onActions(message, own) }} onClick={() => onActions(message, own)} className="block min-h-11 max-w-full text-left text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</button>}
+          {message.clip && <ClipPlayer clip={message.clip} onVideoPlay={onVideoPlay} />}
           {message.attachment && <ThreadAttachment file={message.attachment} />}
-          <p className={`${sf} mt-2 text-right text-[12px]/4 text-muted`}>{message.time}</p>
+          <div className="flex items-center justify-end gap-2">
+            {!message.text && <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={() => onActions(message, own)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>}
+            <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -208,14 +418,68 @@ function ThreadAttachment({ file }: { file: File }) {
   return <a href={url || undefined} download={file.name} className="flex min-h-11 items-center text-[14px]/5 break-all underline">Вложение: {file.name}</a>
 }
 
-function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend }: {
+function MessageActions({ message, own, topicId, onClose, onReference, onForward }: {
+  message: ThreadMessage; own: boolean; topicId: number; onClose: () => void; onReference: (reference: ThreadReference) => void; onForward: (topicId: number, message: ThreadMessage) => void
+}) {
+  const [view, setView] = useState<'actions' | 'quote' | 'forward'>('actions')
+  const [destination, setDestination] = useState(topicId)
+  const dialog = useRef<HTMLDialogElement>(null)
+  const textSelection = useRef<HTMLTextAreaElement>(null)
+  const author = own ? 'Вы' : 'Марина Волкова'
+  const text = message.text || message.attachment?.name || (message.clip?.kind === 'video' ? 'Видеосообщение' : 'Голосовое сообщение')
+  useEffect(() => {
+    const window = dialog.current
+    window?.showModal()
+    return () => window?.close()
+  }, [])
+  useEffect(() => {
+    if (view === 'quote') { textSelection.current?.focus(); textSelection.current?.select() }
+    if (view === 'forward') dialog.current?.querySelector('select')?.focus()
+  }, [view])
+  return <dialog ref={dialog} aria-label="Действия с сообщением" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[min(288px,calc(100%-24px))] overflow-auto bg-transparent text-ink backdrop:bg-black/65 backdrop:backdrop-blur-[2px]">
+    <div className="grid gap-3 p-1">
+      {view === 'actions' ? <div className="ml-auto grid w-[251px] max-w-full gap-1 rounded-3xl bg-[#1e2b4414] p-2 backdrop-blur">
+        {threadActions.map(([action, label]) => <button autoFocus={action === 'reply'} key={action} type="button" onClick={() => {
+          if (action === 'reply') onReference({ mode: action, author, text })
+          else setView(action)
+        }} className={`${medium} flex min-h-12 items-center gap-3 rounded-full bg-[#262629] px-4 text-left text-[14px]/5 tracking-[0.04px] hover:bg-[#353538]`}><Icon name={action} />{label}</button>)}
+      </div> : <div className="grid gap-3 rounded-3xl bg-panel p-3">
+        {view === 'quote' ? <>
+          <label htmlFor="quote-fragment" className="text-sm">Выделите фрагмент</label>
+          <textarea id="quote-fragment" rows={4} ref={textSelection} readOnly value={text} className="w-full resize-none rounded-xl bg-[#121213] p-2 text-sm" />
+          <button type="button" className={`${medium} min-h-11 rounded-full bg-[#333336] text-sm`} onClick={() => {
+            const field = textSelection.current
+            const selection = field ? text.slice(field.selectionStart, field.selectionEnd).trim() : ''
+            onReference({ mode: 'quote', author, text: selection || text })
+          }}>Цитировать</button>
+        </> : <>
+          <label htmlFor="forward-thread" className="text-sm">Куда переслать</label>
+          <select id="forward-thread" value={destination} onChange={event => setDestination(Number(event.target.value))} className="min-h-11 w-full rounded-xl bg-[#121213] px-2 text-sm">
+            {topics.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+          <button type="button" className={`${medium} min-h-11 rounded-full bg-[#333336] text-sm`} onClick={() => onForward(destination, { ...message, text: '', time: threadTime(), reference: { mode: 'forward', author, text } })}>Переслать</button>
+        </>}
+        <button type="button" className="min-h-11 rounded-full text-sm text-muted" onClick={onClose}>Отмена</button>
+      </div>}
+      <div className={`max-h-40 w-64 max-w-full overflow-auto rounded-2xl px-3 py-2 ${own ? 'ml-auto bg-[#232d25]' : 'bg-[#202022]'}`}><p className="whitespace-pre-wrap break-words text-[16px]/5">{text}</p><p className={`${sf} mt-2 text-right text-xs text-muted`}>{message.time}</p></div>
+    </div>
+  </dialog>
+}
+
+function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend, onForward }: {
   topic: typeof topics[number]; time: string; settings: TopicState; messages: ThreadMessage[];
-  onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void;
+  onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void; onForward: (topicId: number, message: ThreadMessage) => void;
 }) {
   const [draft, setDraft] = useState('')
   const [attachment, setAttachment] = useState<File>()
   const [note, setNote] = useState('')
   const [options, setOptions] = useState(false)
+  const [attachMenu, setAttachMenu] = useState(false)
+  const [stickerMenu, setStickerMenu] = useState(false)
+  const [selected, setSelected] = useState<{ message: ThreadMessage; own: boolean }>()
+  const [reference, setReference] = useState<ThreadReference>()
+  const [videoToast, setVideoToast] = useState<{ author: string; time: string }>()
+  const recorder = useThreadRecorder()
   const back = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
   const optionGroup = useRef<HTMLDivElement>(null)
@@ -224,18 +488,34 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend 
   const transcript = useRef<HTMLDivElement>(null)
   const copy = threadCopy[topic.id]
   const hasDraft = Boolean(draft.trim() || attachment)
+  const openActions = (message: ThreadMessage, own: boolean) => {
+    setOptions(false)
+    setSelected({ message, own })
+  }
+  const status = recorder.error || note
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
     const scroll = transcript.current
     if (scroll) scroll.scrollTop = scroll.scrollHeight
-  }, [messages.length])
+  }, [messages.length, recorder.state, Boolean(reference)])
   useEffect(() => {
     if (options) optionGroup.current?.querySelector('button')?.focus()
   }, [options])
+  useEffect(() => {
+    if (!note) return
+    const timer = window.setTimeout(() => setNote(''), 3500)
+    return () => window.clearTimeout(timer)
+  }, [note])
+  useEffect(() => {
+    if (!videoToast) return
+    const timer = window.setTimeout(() => setVideoToast(undefined), 3000)
+    return () => window.clearTimeout(timer)
+  }, [videoToast])
 
   return (
-    <main aria-labelledby="thread-title" className="col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col bg-[#121213] pb-[104px]">
+    <main aria-labelledby="thread-title" className="relative col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-x-clip bg-[#121213] pb-[104px]">
+      {options && <div aria-hidden="true" className="absolute inset-0 z-20" onPointerDown={() => { setOptions(false); more.current?.focus() }} />}
       <header className="relative z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl" onBlur={event => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOptions(false)
       }} onKeyDown={event => {
@@ -247,7 +527,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend 
         <div className="flex items-center gap-3 px-3 pt-[52px] pb-3 [@media(max-height:600px)]:pt-3">
           <button ref={back} onClick={onBack} aria-label="Назад из ветки" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
           <h1 id="thread-title" className={`${medium} flex-1 text-[26px]/8 tracking-[-0.38px]`}>Ветка</h1>
-          <button ref={more} type="button" aria-label="Настройки ветки" aria-expanded={options} aria-controls={options ? 'thread-options' : undefined} onClick={() => setOptions(!options)} className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="threadMore" /></button>
+          <button ref={more} type="button" aria-label="Настройки ветки" aria-expanded={options} aria-controls={options ? 'thread-options' : undefined} onClick={() => setOptions(!options)} className={`grid size-12 shrink-0 place-items-center rounded-full ${options ? 'bg-[#f2f3f5]' : 'bg-[#e1e1f817] hover:bg-white/15'}`}><Icon name={options ? 'threadMoreActive' : 'threadMore'} /></button>
         </div>
         <div className="flex flex-col gap-0.5 px-3 pb-1">
           <div className="flex h-6 items-center gap-2 text-[14px]/[18px] tracking-[-0.08px] text-muted">
@@ -258,7 +538,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend 
           <p className="flex items-center gap-2 text-[13px]/4"><ThreadAvatar community />Плаванье | Альфа-Спорт</p>
           <p className="text-[14px]/[18px] tracking-[-0.08px]">{topic.title}</p>
         </div>
-        {options && <div id="thread-options" ref={optionGroup} role="group" aria-label="Настройки ветки" className="absolute top-25 right-3 grid w-[251px] max-w-[calc(100%-24px)] gap-1 rounded-3xl bg-[#1e2b444d] p-2 backdrop-blur-md [@media(max-height:600px)]:top-15">
+        {options && <div id="thread-options" ref={optionGroup} role="group" aria-label="Настройки ветки" className="absolute top-[110px] right-2 grid w-[251px] max-w-[calc(100%-16px)] gap-1 rounded-3xl bg-[#1e2b4414] p-2 backdrop-blur [@media(max-height:600px)]:top-[70px]">
           <SwitchRow icon="pin" label="Закреп" checked={settings.pinned} onToggle={() => onToggle('pinned')} />
           <SwitchRow icon="bell" label="Уведомления" checked={settings.notifications} onToggle={() => onToggle('notifications')} />
         </div>}
@@ -267,27 +547,40 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend 
       <div ref={transcript} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] focus-visible:-outline-offset-2">
         <div className="mt-auto flex flex-col gap-4">
           <p className="text-center text-[14px]/5 tracking-[-0.08px] text-muted">21 ноября</p>
-          <ThreadBubble first message={{ text: copy[0], time: '18:42' }} />
-          <ThreadBubble own message={{ text: copy[1], time: '18:44' }} />
+          <ThreadBubble first message={{ text: copy[0], time: '18:42' }} onActions={openActions} />
+          <ThreadBubble own message={{ text: copy[1], time: '18:44' }} onActions={openActions} />
           <div className="grid gap-1">
-            <ThreadBubble message={{ text: copy[2], time: '18:45' }} />
-            <ThreadBubble grouped message={{ text: copy[3], time: '18:46' }} />
+            <ThreadBubble message={{ text: copy[2], time: '18:45' }} onActions={openActions} />
+            <ThreadBubble grouped message={{ text: copy[3], time: '18:46' }} onActions={openActions} />
           </div>
-          {messages.map((message, index) => <ThreadBubble key={index} own message={message} />)}
+          {messages.map((message, index) => <ThreadBubble key={index} own message={message} onActions={openActions} onVideoPlay={() => setVideoToast({ author: message.reference?.mode === 'forward' ? message.reference.author : 'Вы', time: message.time })} />)}
         </div>
       </div>
-      <form className="mx-2 shrink-0" onSubmit={event => {
+      {videoToast && <div className="absolute inset-x-3 top-[190px] z-10 flex items-center gap-2 rounded-full bg-[#29292c] px-3">
+        <Icon name="videoToast" /><span role="status" className={`${sf} flex min-w-0 flex-1 flex-wrap gap-x-2 py-2 text-xs`}>{videoToast.author}<span className="text-muted">в {videoToast.time}</span></span>
+        <button type="button" aria-label="Скрыть сведения о видео" onClick={() => setVideoToast(undefined)} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="close" /></button>
+      </div>}
+      {recorder.state !== 'idle' ? <ThreadRecorder recorder={recorder} onSend={clip => {
+        onSend({ text: draft.trim(), attachment, clip, reference, time: threadTime() })
+        setReference(undefined); setDraft(''); setAttachment(undefined)
+      }} /> : <form className="relative mx-2 shrink-0" onKeyDown={event => {
+        if (event.key === 'Escape') { setAttachMenu(false); setStickerMenu(false) }
+      }} onSubmit={event => {
         event.preventDefault()
         if (!hasDraft) return
-        onSend({ text: draft.trim(), attachment, time: new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date()) })
+        onSend({ text: draft.trim(), attachment, reference, time: threadTime() })
         setDraft('')
         setAttachment(undefined)
         setNote('')
+        setReference(undefined)
+        setAttachMenu(false)
+        setStickerMenu(false)
         messageInput.current?.focus({ preventScroll: true })
       }}>
-        {(attachment || note) && <div className="mb-1 flex items-center gap-2 rounded-xl bg-panel px-3 text-[14px]/5 text-muted">
-          <span role="status" className="min-w-0 flex-1 py-2 break-words">{attachment ? `Вложение: ${attachment.name}` : note}</span>
-          <button type="button" aria-label={attachment ? 'Удалить вложение' : 'Скрыть подсказку'} onClick={() => { setAttachment(undefined); setNote(''); messageInput.current?.focus() }} className="size-11 shrink-0 text-xl">×</button>
+        {reference && <div className="mb-1 flex items-center gap-2 rounded-2xl bg-panel px-3"><div className="min-w-0 flex-1 pt-1"><ThreadReferenceCard value={reference} /></div><button type="button" aria-label="Убрать цитату" onClick={() => { setReference(undefined); messageInput.current?.focus() }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="close" /></button></div>}
+        {(attachment || status) && <div className="mb-1 flex items-center gap-2 rounded-xl bg-panel px-3 text-[14px]/5 text-muted">
+          <span role="status" className="min-w-0 flex-1 py-2 break-words">{status || `Вложение: ${attachment?.name}`}</span>
+          <button type="button" aria-label={status ? 'Скрыть подсказку' : 'Удалить вложение'} onClick={() => { if (status) { setNote(''); recorder.setError('') } else setAttachment(undefined); messageInput.current?.focus() }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="close" /></button>
         </div>}
         <div className="flex items-center gap-2 rounded-full bg-panel p-1.5">
           <input ref={filePicker} type="file" hidden onChange={event => {
@@ -295,19 +588,32 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend 
             if (selected) { setAttachment(selected); setNote(''); messageInput.current?.focus() }
             event.target.value = ''
           }} />
-          <button type="button" aria-label="Прикрепить файл" onClick={() => filePicker.current?.click()} className="relative grid size-11 shrink-0 place-items-center rounded-full">
+          <button type="button" aria-label="Вложения" aria-expanded={attachMenu} onClick={() => { setAttachMenu(!attachMenu); setStickerMenu(false) }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
             <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="paperclip" /></span>
           </button>
           <div className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
             <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted" style={{ fontVariationSettings: '"wdth" 100' }} />
-            <button type="button" aria-label="Добавить реакцию" onClick={() => { setDraft(current => `${current} 👍`.trimStart()); messageInput.current?.focus() }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
+            <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
-          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#275da6] text-xl">↑</button>
-            : <button type="button" aria-label="Голосовое сообщение" onClick={() => setNote('Запись голосовых сообщений недоступна в прототипе.')} className="relative grid size-11 shrink-0 place-items-center rounded-full">
+          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a9d3b]"><Icon name="send" /></button>
+            : <button type="button" aria-label="Записать голосовое сообщение" onClick={() => { setAttachMenu(false); setStickerMenu(false); void recorder.start('audio') }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
               <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="mic" /></span>
             </button>}
         </div>
-      </form>
+        {attachMenu && <div role="group" aria-label="Вложения" className="absolute bottom-full left-0 z-20 mb-2 grid gap-1 rounded-3xl bg-panel p-2 shadow-xl">
+          <button type="button" className="flex min-h-11 items-center gap-2 rounded-full bg-[#262629] px-3 text-sm" onClick={() => { setAttachMenu(false); filePicker.current?.click() }}><Icon name="paperclip" />Прикрепить файл</button>
+          <button type="button" className="flex min-h-11 items-center gap-2 rounded-full bg-[#262629] px-3 text-sm" onClick={() => { setAttachMenu(false); void recorder.start('video') }}><Icon name="camera" />Записать видео</button>
+        </div>}
+        {stickerMenu && <div role="group" aria-label="Стикеры" className="absolute right-2 bottom-full z-20 mb-2 flex max-w-full flex-wrap rounded-3xl bg-panel p-1">
+          {['👍', '❤️', '👏', '😊', '🌊'].map(sticker => <button type="button" key={sticker} className="size-11 rounded-full text-xl hover:bg-white/10" onClick={() => { setDraft(current => `${current} ${sticker}`.trimStart()); setStickerMenu(false); messageInput.current?.focus() }}>{sticker}</button>)}
+        </div>}
+      </form>}
+      {selected && <MessageActions {...selected} topicId={topic.id} onClose={() => setSelected(undefined)} onReference={value => {
+        setSelected(undefined); setReference(value)
+        requestAnimationFrame(() => messageInput.current?.focus())
+      }} onForward={(destination, message) => {
+        onForward(destination, message); setSelected(undefined); setNote(destination === topic.id ? 'Переслано в эту ветку' : 'Переслано в выбранную ветку')
+      }} />}
     </main>
   )
 }
@@ -536,7 +842,7 @@ export default function App() {
           </section>
         </main>
       )}
-      {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => setThreadMessages(current => ({ ...current, [threadId]: [...(current[threadId] ?? []), message] }))} />}
+      {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => setThreadMessages(current => ({ ...current, [threadId]: [...(current[threadId] ?? []), message] }))} onForward={(destination, message) => setThreadMessages(current => ({ ...current, [destination]: [...(current[destination] ?? []), message] }))} />}
       {showTopics && threadId === null && searchKeyboard ? (
         <div ref={keyboardRef} role="group" aria-label="Экранная клавиатура" onMouseDown={event => event.preventDefault()} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== searchRef.current) setSearchKeyboard(false)

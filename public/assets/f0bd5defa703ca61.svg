@@ -1,0 +1,9 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="RecordingButton">
+<rect width="120" height="120" rx="60" fill="#253528"/>
+<circle id="Ellipse " cx="61" cy="60" r="50" fill="#0CC44D"/>
+<g id="mic">
+<path id="mic_2" d="M63.9866 58.6666L63.9986 50.6666C63.9986 48.4559 62.2093 46.6666 60 46.6666C57.792 46.6666 56 48.4559 56 50.6666V58.6666C56 60.8746 57.792 62.6666 60 62.6666C62.2093 62.6666 63.9866 60.8746 63.9866 58.6666ZM67.0653 58.6666C67.0653 62.6666 63.6826 65.4666 60 65.4666C56.3186 65.4666 52.9333 62.6666 52.9333 58.6666H50.6666C50.6666 63.2199 54.292 66.9772 58.6666 67.6239V71.9999H61.3333V67.6239C65.7053 66.9772 69.3333 63.2199 69.3333 58.6666H67.0653Z" fill-rule="evenodd" clip-rule="evenodd" fill="white"/>
+</g>
+</g>
+</svg>

@@ -12,7 +12,8 @@
 @font-face { font-family: 'Noto Sans Symbols:Light'; src: url('https://static.figma.com/font/NotoSansSymbols-VF_2'); font-style: normal; font-weight: 300; font-display: swap; }
 @font-face { font-family: 'Noto Sans:Light'; src: url('https://static.figma.com/font/NotoSans-VF_3'); font-style: normal; font-weight: 300; font-display: swap; }
 @font-face { font-family: 'SF Pro Display:Bold'; src: url('/fonts/SF_Pro_Display-Bold.otf') format('opentype'); font-style: normal; font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Roboto:Regular'; src: url('https://static.figma.com/font/Roboto_wdth_wght__3') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Roboto:Regular'; src: url('https://static.figma.com/font/Roboto_wdth_wght__3') format('woff2'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Roboto:Medium'; src: url('https://static.figma.com/font/Roboto_wdth_wght__3') format('woff2'); font-style: normal; font-weight: 500; font-display: swap; }
 
 @theme {
   --font-alfa: 'Alfa Interface Sans:Regular', Arial, sans-serif;
