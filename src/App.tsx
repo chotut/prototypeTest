@@ -68,7 +68,7 @@ function SectionTitle({ title, onAll }: { title: string; onAll: () => void }) {
 
 function NewsCard({ item, onOpen }: { item: typeof news[number]; onOpen: () => void }) {
   return (
-    <article className="w-[min(calc(100vw-40px),320px)] shrink-0 snap-start md:w-auto md:flex-[1_0_0]">
+    <article className="w-[calc(100%-8px)] max-w-[320px] shrink-0 snap-start">
       <div className="relative h-[38px]">
         <div className="absolute bottom-0 h-[240px] w-full overflow-hidden rounded-2xl">
           <Image file={item[0]} className="absolute inset-0 h-full w-full object-cover" />
@@ -78,7 +78,7 @@ function NewsCard({ item, onOpen }: { item: typeof news[number]; onOpen: () => v
           <Icon name="open" />
         </button>
       </div>
-      <div className="mt-2 flex h-[22px] items-center justify-between gap-1 text-[13px]/4 whitespace-nowrap text-muted">
+      <div className="mt-2 flex min-h-[22px] flex-wrap items-center justify-between gap-x-1 text-[13px]/4 text-muted">
         <span className="flex items-center gap-1">25 ноября <span className={`${sf} text-[14px]/[18px]`}>•</span> Маркетинг</span>
         <span className="flex gap-2"><span className="flex gap-1"><Icon name="heart" />529</span><span className="flex gap-1"><Icon name="comment" />21</span></span>
       </div>
@@ -89,7 +89,7 @@ function NewsCard({ item, onOpen }: { item: typeof news[number]; onOpen: () => v
 
 function EventList({ onOpen }: { onOpen: (index: number) => void }) {
   return (
-    <div className="grid gap-x-6 gap-y-4 md:grid-cols-2">
+    <div className="grid gap-4">
       {events.map(([file, title, time, status], index) => (
         <button key={file} onClick={() => onOpen(index)} className={`flex min-w-0 items-start gap-4 rounded-2xl text-left ${sf}`}>
           <Image file={file} className="size-24 shrink-0 rounded-2xl object-cover" />
@@ -124,7 +124,7 @@ function DetailDialog({ children, title, onClose }: { children: ReactNode; title
     return () => element?.close()
   }, [])
   return (
-    <dialog ref={dialog} aria-labelledby="detail-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-[640px] rounded-3xl bg-panel p-0 text-ink backdrop:bg-black/60">
+    <dialog ref={dialog} aria-labelledby="detail-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-[328px] rounded-3xl bg-panel p-0 text-ink backdrop:bg-black/60">
       <div className="p-5">
         <header className="mb-4 flex items-center justify-between gap-3">
           <h2 id="detail-title" className={`${medium} text-[18px]/6`}>{title}</h2>
@@ -210,10 +210,10 @@ export default function App() {
 
   return (
     <div lang="ru" className="min-h-dvh w-full">
-      <main className="mx-auto grid max-w-[1080px] gap-2 pb-28">
+      <main className="grid grid-cols-[minmax(0,360px)] justify-center gap-2 pb-28">
         <h1 className="sr-only">Страница сообщества</h1>
         <section aria-label="Последние новости" className="overflow-hidden rounded-b-3xl bg-panel">
-          <div tabIndex={0} aria-label="Лента новостей" className="flex snap-x gap-2 overflow-x-auto px-4 pb-6 [scroll-padding-inline:16px] [scrollbar-width:none] md:gap-4">
+          <div tabIndex={0} aria-label="Лента новостей" className="flex snap-x gap-2 overflow-x-auto px-4 pb-6 [scroll-padding-inline:16px] [scrollbar-width:none]">
             {news.map((item, index) => <NewsCard key={item[0]} item={item} onOpen={() => setSurface({ kind: 'news', index })} />)}
           </div>
         </section>
