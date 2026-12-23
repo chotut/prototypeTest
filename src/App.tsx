@@ -838,8 +838,8 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
         <button type="button" aria-label="Скрыть сведения о видео" onClick={() => setVideoToast(undefined)} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="close" /></button>
       </div>}
       <div role="status" className="pointer-events-none relative z-30 shrink-0">
-        {deletedMessageId && <div className="absolute bottom-2 left-1/2 flex min-h-10 w-max max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1.5 rounded-[32px] bg-[#121213e0] py-2 pr-4 pl-2 font-alfa text-[14px]/5 text-[#fffffff0] backdrop-blur-[4px]">
-          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#17d055]"><Image file="b229e89eb6388c80.svg" /></span>
+        {deletedMessageId && <div className="absolute bottom-2 left-1/2 flex min-h-10 w-max max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1.5 rounded-[32px] bg-[#ffffffe0] py-2 pr-4 pl-2 font-alfa text-[14px]/5 text-[#030306e0] backdrop-blur-[4px]">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#0cc44d]"><Image file="b229e89eb6388c80.svg" /></span>
           <span>Сообщение удалено</span>
         </div>}
       </div>
