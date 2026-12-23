@@ -310,28 +310,28 @@ export default function App() {
         </section>
       </main>
       {showTopics && (
-        <main aria-labelledby="topics-title" tabIndex={0} className={`${viewport} [scroll-padding-block-start:min(228px,40dvh)]`}>
+        <main aria-labelledby="topics-title" tabIndex={0} className={`${viewport} [scroll-padding-block-start:132px]`}>
           <header className="sticky top-0 z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-3 pt-[52px] pb-6">
               <button ref={backRef} onClick={closeTopics} aria-label="Назад к сообществу" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
-              <h1 id="topics-title" className={`${medium} min-w-0 truncate pr-3 text-[26px]/8 tracking-[-0.38px]`}>Плаванье | Альфа-Спорт</h1>
-            </div>
-            <div className="px-4 pb-1">
-              <label className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3 focus-within:outline-2 focus-within:outline-[#81b9ff]">
-                <Icon name="magnifier" />
-                <input type="search" value={query} onChange={event => { setMenu(null); setQuery(event.target.value) }} aria-label="Поиск обсуждений" placeholder="Поиск" className={`${sf} h-full min-w-0 flex-1 text-[14px]/[18px] placeholder:text-muted focus-visible:outline-none`} />
-              </label>
-              <div role="group" aria-label="Фильтры обсуждений" className="mt-3 flex flex-wrap gap-x-2 gap-y-3">
-                {filters.map(label => (
-                  <button key={label} aria-pressed={label === filter} onClick={() => { setMenu(null); setFilter(label) }} className={`${target} min-h-8 min-w-[52px] rounded-full px-3 text-[14px]/5 tracking-[-0.08px] ${label === filter ? 'bg-[#f2f3f5] text-[#212124]' : 'bg-[#d6d6e512] text-ink'}`}>
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <h1 id="topics-title" className={`${medium} min-w-0 truncate pr-3 text-[26px]/8 tracking-[-0.38px]`}>Обсуждения</h1>
             </div>
           </header>
+          <div className="shrink-0 px-4 pb-1">
+            <label className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3 focus-within:outline-2 focus-within:outline-[#81b9ff]">
+              <Icon name="magnifier" />
+              <input type="search" value={query} onChange={event => { setMenu(null); setQuery(event.target.value) }} aria-label="Поиск обсуждений" placeholder="Поиск обсуждений" className={`${sf} h-full min-w-0 flex-1 text-[14px]/[18px] placeholder:text-muted focus-visible:outline-none`} />
+            </label>
+            <div role="group" aria-label="Фильтры обсуждений" className="mt-3 flex flex-wrap gap-x-2 gap-y-3">
+              {filters.map(label => (
+                <button key={label} aria-pressed={label === filter} onClick={() => { setMenu(null); setFilter(label) }} className={`${target} min-h-8 min-w-[52px] rounded-full px-3 text-[14px]/5 tracking-[-0.08px] ${label === filter ? 'bg-[#f2f3f5] text-[#212124]' : 'bg-[#d6d6e512] text-ink'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
           <section aria-label="Список обсуждений" className="px-4">
-            {visibleTopics.length ? renderTopics(visibleTopics, true) : <p role="status" className="py-6 text-[14px]/5 text-muted">{query.trim() ? 'Ничего не найдено' : 'Нет обсуждений в этой категории'}</p>}
+            {visibleTopics.length ? renderTopics(visibleTopics, true) : <p role="status" className="py-6 text-[14px]/5 text-muted">{query.trim() ? 'Обсуждения не найдены' : 'Нет обсуждений в этой категории'}</p>}
           </section>
         </main>
       )}
