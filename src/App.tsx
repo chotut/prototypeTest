@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
 const assetPathPrefix = '/assets'
 const icons = {
@@ -515,23 +515,37 @@ function ThreadAvatar({ community = false }: { community?: boolean }) {
   )
 }
 
-function ThreadBubble({ message, own = false, first = false, grouped = false, onActions, onVideoPlay }: { message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean; onActions: (message: ThreadMessage, own: boolean) => void; onVideoPlay?: () => void }) {
+type SelectedMessage = { message: ThreadMessage; own: boolean; first: boolean; grouped: boolean; anchor: HTMLDivElement; trigger: HTMLButtonElement }
+
+function ThreadBubble({ message, own = false, first = false, grouped = false, onActions, onVideoPlay, preview = false }: {
+  message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean; onActions?: (selection: SelectedMessage) => void; onVideoPlay?: () => void; preview?: boolean
+}) {
+  const anchor = useRef<HTMLDivElement>(null)
   const ownVoice = own && message.clip?.kind === 'audio'
+  function open(trigger: HTMLButtonElement) {
+    if (anchor.current) onActions?.({ message, own, first, grouped, anchor: anchor.current, trigger })
+  }
+  const bubble = (
+        <div ref={anchor} className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
+          {message.reference && <ThreadReferenceCard value={message.reference} />}
+          {message.text && (preview
+            ? <p className="min-h-11 max-w-full content-center text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</p>
+            : <button type="button" aria-haspopup="dialog" onContextMenu={event => { event.preventDefault(); open(event.currentTarget) }} onClick={event => open(event.currentTarget)} className="block min-h-11 max-w-full text-left text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</button>)}
+          {message.clip && <ClipPlayer clip={message.clip} onVideoPlay={onVideoPlay} />}
+          {message.attachment && <ThreadAttachment file={message.attachment} />}
+          <div className="flex items-center justify-end gap-2">
+            {!ownVoice && !message.text && (preview ? <span className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></span> : <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>)}
+            <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>
+          </div>
+        </div>
+  )
+  if (preview) return bubble
   return (
     <div className={`flex ${own ? 'justify-end pl-8' : grouped ? 'pr-8 pl-10' : 'gap-2 pr-8'}`}>
       {!own && !grouped && <ThreadAvatar />}
       <div className={`flex min-w-0 flex-col items-start gap-1 ${own || grouped || !first ? 'w-full max-w-64' : ''}`}>
         {!own && !grouped && <p className={`${sf} flex flex-wrap gap-x-1 text-[12px]/4 text-muted`}><span>Марина Волкова</span><span>Админ</span></p>}
-        <div className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : 'bg-[#d6d6e512]'} ${ownVoice ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
-          {message.reference && <ThreadReferenceCard value={message.reference} />}
-          {message.text && <button type="button" aria-haspopup="dialog" onContextMenu={event => { event.preventDefault(); onActions(message, own) }} onClick={() => onActions(message, own)} className="block min-h-11 max-w-full text-left text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</button>}
-          {message.clip && <ClipPlayer clip={message.clip} onVideoPlay={onVideoPlay} />}
-          {message.attachment && <ThreadAttachment file={message.attachment} />}
-          <div className="flex items-center justify-end gap-2">
-            {!ownVoice && !message.text && <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={() => onActions(message, own)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>}
-            <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>
-          </div>
-        </div>
+        {bubble}
       </div>
     </div>
   )
@@ -547,32 +561,80 @@ function ThreadAttachment({ file }: { file: File }) {
   return <a href={url || undefined} download={file.name} className="flex min-h-11 items-center text-[14px]/5 break-all underline">Вложение: {file.name}</a>
 }
 
-function MessageActions({ message, own, topicId, onClose, onReference, onForward }: {
-  message: ThreadMessage; own: boolean; topicId: number; onClose: () => void; onReference: (reference: ThreadReference) => void; onForward: (topicId: number, message: ThreadMessage) => void
+function MessageActions({ selected, topicId, onClose, onReference, onForward }: {
+  selected: SelectedMessage; topicId: number; onClose: () => void; onReference: (reference: ThreadReference) => void; onForward: (topicId: number, message: ThreadMessage) => void
 }) {
+  const { message, own, first, grouped, anchor, trigger } = selected
   const [view, setView] = useState<'actions' | 'quote' | 'forward'>('actions')
   const [destination, setDestination] = useState(topicId)
   const dialog = useRef<HTMLDialogElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const preview = useRef<HTMLDivElement>(null)
   const textSelection = useRef<HTMLTextAreaElement>(null)
   const author = own ? 'Вы' : 'Марина Волкова'
   const text = message.text || message.attachment?.name || (message.clip?.kind === 'video' ? 'Видеосообщение' : 'Голосовое сообщение')
-  useEffect(() => {
-    const window = dialog.current
-    window?.showModal()
-    return () => window?.close()
-  }, [])
+  useLayoutEffect(() => {
+    const modal = dialog.current
+    if (!modal) return
+    modal.showModal()
+    return () => {
+      modal.close()
+      trigger.focus({ preventScroll: true })
+    }
+  }, [trigger])
+  useLayoutEffect(() => {
+    const modal = dialog.current
+    const menu = panel.current
+    const bubble = preview.current
+    if (!modal || !menu || !bubble) return
+    const position = () => {
+      const viewport = modal.getBoundingClientRect()
+      const thread = anchor.closest('main')?.getBoundingClientRect() ?? viewport
+      const rect = anchor.getBoundingClientRect()
+      const margin = 12
+      const gap = 16
+      const left = Math.max(viewport.left, thread.left) + margin
+      const right = Math.min(viewport.right, thread.right) - margin
+      const top = viewport.top + margin
+      const bottom = viewport.bottom - margin
+      const width = Math.min(rect.width, right - left)
+      const bubbleLeft = Math.max(left, Math.min(rect.left, right - width))
+      const menuWidth = Math.min(view === 'actions' ? 251 : 288, right - left)
+      bubble.style.width = `${width}px`
+      menu.style.width = `${menuWidth}px`
+      menu.style.maxHeight = `${Math.max(0, Math.min(bottom - top - gap - 48, Math.max(192, (bottom - top) * 0.66)))}px`
+      const menuHeight = menu.offsetHeight
+      const bubbleHeight = Math.min(rect.height, Math.max(0, bottom - top - menuHeight - gap))
+      const above = rect.top - top >= menuHeight + gap || rect.top - top >= bottom - rect.bottom
+      const minBubbleTop = top + (above ? menuHeight + gap : 0)
+      const maxBubbleTop = bottom - bubbleHeight - (above ? 0 : menuHeight + gap)
+      const bubbleTop = Math.max(minBubbleTop, Math.min(rect.top, maxBubbleTop))
+      const menuLeft = Math.max(left, Math.min(own ? bubbleLeft + width - menuWidth : bubbleLeft + 13, right - menuWidth))
+      bubble.style.left = `${bubbleLeft - viewport.left}px`
+      bubble.style.top = `${bubbleTop - viewport.top}px`
+      bubble.style.height = `${bubbleHeight}px`
+      menu.style.left = `${menuLeft - viewport.left}px`
+      menu.style.top = `${(above ? bubbleTop - gap - menuHeight : bubbleTop + bubbleHeight + gap) - viewport.top}px`
+    }
+    position()
+    const observer = new ResizeObserver(position)
+    observer.observe(modal)
+    observer.observe(menu)
+    observer.observe(anchor)
+    return () => observer.disconnect()
+  }, [anchor, own, view])
   useEffect(() => {
     if (view === 'quote') { textSelection.current?.focus(); textSelection.current?.select() }
     if (view === 'forward') dialog.current?.querySelector('select')?.focus()
   }, [view])
-  return <dialog ref={dialog} aria-label="Действия с сообщением" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[min(288px,calc(100%-24px))] overflow-auto bg-transparent text-ink backdrop:bg-black/65 backdrop:backdrop-blur-[2px]">
-    <div className="grid gap-3 p-1">
-      {view === 'actions' ? <div className="ml-auto grid w-[251px] max-w-full gap-1 rounded-3xl bg-[#1e2b4414] p-2 backdrop-blur">
+  return <dialog ref={dialog} aria-label="Действия с сообщением" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-ink backdrop:bg-black/65 backdrop:backdrop-blur-[2px]">
+    <div ref={panel} className={`absolute z-10 grid overflow-y-auto rounded-3xl ${view === 'actions' ? 'gap-1 bg-[#1e2b4414] p-2 backdrop-blur-[4px]' : 'gap-3 bg-panel p-3'}`}>
+      {view === 'actions' ? <>
         {threadActions.map(([action, label]) => <button autoFocus={action === 'reply'} key={action} type="button" onClick={() => {
           if (action === 'reply') onReference({ mode: action, author, text })
           else setView(action)
         }} className={`${medium} flex min-h-12 items-center gap-3 rounded-full bg-[#262629] px-4 text-left text-[14px]/5 tracking-[0.04px] hover:bg-[#353538]`}><Icon name={action} />{label}</button>)}
-      </div> : <div className="grid gap-3 rounded-3xl bg-panel p-3">
+      </> : <>
         {view === 'quote' ? <>
           <label htmlFor="quote-fragment" className="text-sm">Выделите фрагмент</label>
           <textarea id="quote-fragment" rows={4} ref={textSelection} readOnly value={text} className="w-full resize-none rounded-xl bg-[#121213] p-2 text-sm" />
@@ -589,8 +651,10 @@ function MessageActions({ message, own, topicId, onClose, onReference, onForward
           <button type="button" className={`${medium} min-h-11 rounded-full bg-[#333336] text-sm`} onClick={() => onForward(destination, { ...message, text: '', time: threadTime(), reference: { mode: 'forward', author, text } })}>Переслать</button>
         </>}
         <button type="button" className="min-h-11 rounded-full text-sm text-muted" onClick={onClose}>Отмена</button>
-      </div>}
-      <div className={`max-h-40 w-64 max-w-full overflow-auto rounded-2xl px-3 py-2 ${own ? 'ml-auto bg-[#232d25]' : 'bg-[#202022]'}`}><p className="whitespace-pre-wrap break-words text-[16px]/5">{text}</p><p className={`${sf} mt-2 text-right text-xs text-muted`}>{message.time}</p></div>
+      </>}
+    </div>
+    <div ref={preview} className="absolute overflow-hidden">
+      <div inert><ThreadBubble message={message} own={own} first={first} grouped={grouped} preview /></div>
     </div>
   </dialog>
 }
@@ -605,7 +669,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const [options, setOptions] = useState(false)
   const [attachMenu, setAttachMenu] = useState(false)
   const [stickerMenu, setStickerMenu] = useState(false)
-  const [selected, setSelected] = useState<{ message: ThreadMessage; own: boolean }>()
+  const [selected, setSelected] = useState<SelectedMessage>()
   const [reference, setReference] = useState<ThreadReference>()
   const [videoToast, setVideoToast] = useState<{ author: string; time: string }>()
   const recorder = useThreadRecorder()
@@ -619,9 +683,9 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const wasRecording = useRef(false)
   const copy = threadCopy[topic.id]
   const hasDraft = Boolean(draft.trim() || attachment)
-  const openActions = (message: ThreadMessage, own: boolean) => {
+  const openActions = (selection: SelectedMessage) => {
     setOptions(false)
-    setSelected({ message, own })
+    setSelected(selection)
   }
   const status = recorder.error || note
 
@@ -746,7 +810,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           {['👍', '❤️', '👏', '😊', '🌊'].map(sticker => <button type="button" key={sticker} className="size-11 rounded-full text-xl hover:bg-white/10" onClick={() => { setDraft(current => `${current} ${sticker}`.trimStart()); setStickerMenu(false); messageInput.current?.focus() }}>{sticker}</button>)}
         </div>}
       </form>}
-      {selected && <MessageActions {...selected} topicId={topic.id} onClose={() => setSelected(undefined)} onReference={value => {
+      {selected && <MessageActions selected={selected} topicId={topic.id} onClose={() => setSelected(undefined)} onReference={value => {
         setSelected(undefined); setReference(value)
         requestAnimationFrame(() => messageInput.current?.focus())
       }} onForward={(destination, message) => {
