@@ -36,7 +36,7 @@ const icons = {
   more: '24a35eee2733a79c.svg',
   moreActive: 'a03f57692686f0ec.svg',
   pinMark: '1d0e6d01a0b75aa3.svg',
-  mutedMark: '7add46d92a79ee3d.svg',
+  notificationMark: 'ca0b12d9d9450600.svg',
   pin: 'e080b235c7e925f9.svg',
   bell: '15ff5b9dec30fd51.svg',
   off: '256e2bde02ea849b.svg',
@@ -152,7 +152,11 @@ function EventList({ onOpen }: { onOpen: (index: number) => void }) {
 
 type Surface = { kind: 'events' } | { kind: 'event' | 'news'; index: number }
 type TopicState = { pinned: boolean; notifications: boolean; liked: boolean }
-const initialTopic = { pinned: false, notifications: true, liked: false }
+const initialTopic = { pinned: false, notifications: false, liked: false }
+
+function NotificationMark({ enabled }: { enabled: boolean }) {
+  return enabled ? <span role="img" aria-label="Уведомления включены"><Icon name="notificationMark" /></span> : null
+}
 
 function SwitchRow({ icon, label, checked, onToggle }: { icon: 'pin' | 'bell'; label: string; checked: boolean; onToggle: () => void }) {
   return (
@@ -665,7 +669,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
         <div className="flex flex-col gap-0.5 px-3 pb-1">
           <div className="flex h-6 items-center gap-2 text-[14px]/[18px] tracking-[-0.08px] text-muted">
             <span>{time}</span>
-            {!settings.notifications && <span role="img" aria-label="Уведомления отключены"><Icon name="mutedMark" /></span>}
+            <NotificationMark enabled={settings.notifications} />
             {settings.pinned && <span role="img" aria-label="Закреплено"><Icon name="pinMark" /></span>}
           </div>
           <p className="flex items-center gap-2 text-[13px]/4"><ThreadAvatar community />Плаванье | Альфа-Спорт</p>
@@ -891,7 +895,7 @@ export default function App() {
                 <article key={id} className={`relative text-[14px]/[18px] tracking-[-0.08px] ${full ? 'pt-4' : ''} ${index < items.length - 1 ? 'border-b border-[#e1e1f817] pb-4' : ''}`}>
                   <div className="flex h-6 items-center gap-2 text-muted">
                     <span>{times[date]}</span>
-                    {!state.notifications && <span aria-label="Уведомления отключены" role="img"><Icon name="mutedMark" /></span>}
+                    <NotificationMark enabled={state.notifications} />
                     {state.pinned && <span aria-label="Закреплено" role="img"><Icon name="pinMark" /></span>}
                   </div>
                   <button ref={opened ? menuButton : null} aria-label={`Настройки обсуждения: ${title}`} aria-expanded={opened} aria-controls={opened ? 'discussion-options' : undefined} onClick={() => setMenu(opened ? null : id)} className={`absolute -right-3.5 grid size-11 place-items-center rounded-full ${full ? 'top-1.5' : '-top-2.5'}`}>
