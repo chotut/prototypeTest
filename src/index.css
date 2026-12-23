@@ -63,6 +63,11 @@
     outline-color: var(--color-muted);
   }
 
+  [data-input-navigation="keyboard"] [data-text-entry]:has(input:focus-visible) {
+    outline: 2px solid var(--color-muted);
+    outline-offset: 2px;
+  }
+
   :where(input, textarea)::selection {
     background: #49494f;
     color: var(--color-ink);

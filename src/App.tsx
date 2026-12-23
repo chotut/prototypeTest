@@ -793,8 +793,8 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           <button type="button" aria-label="Вложения" aria-expanded={attachMenu} onClick={() => { setAttachMenu(!attachMenu); setStickerMenu(false) }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
             <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="paperclip" /></span>
           </button>
-          <div className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
-            <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted" style={{ fontVariationSettings: '"wdth" 100' }} />
+          <div data-text-entry className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
+            <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted focus-visible:outline-none" style={{ fontVariationSettings: '"wdth" 100' }} />
             <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
           {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
@@ -990,7 +990,11 @@ export default function App() {
   const hideFeed = showTopics || threadId !== null
 
   return (
-    <div lang="ru" className="grid min-h-dvh w-full grid-cols-[minmax(0,360px)] grid-rows-[min(100dvh,839px)] place-content-center bg-[#0d0d0e]">
+    <div lang="ru" data-input-navigation="keyboard" onPointerDownCapture={event => {
+      event.currentTarget.dataset.inputNavigation = 'pointer'
+    }} onKeyDownCapture={event => {
+      if (event.key === 'Tab') event.currentTarget.dataset.inputNavigation = 'keyboard'
+    }} className="grid min-h-dvh w-full grid-cols-[minmax(0,360px)] grid-rows-[min(100dvh,839px)] place-content-center bg-[#0d0d0e]">
       <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" inert={hideFeed} className={`${viewport} gap-2 ${hideFeed ? 'invisible' : ''}`}>
         <h1 className="sr-only">Страница сообщества</h1>
         <section aria-label="Последние новости" className="overflow-hidden rounded-b-3xl bg-panel">
@@ -1020,7 +1024,7 @@ export default function App() {
             </div>
           </header>
           <div className="shrink-0 px-4 pb-1">
-            <label className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3 focus-within:outline-2 focus-within:outline-[#81b9ff]">
+            <label data-text-entry className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3">
               <Icon name="magnifier" />
               <input ref={searchRef} type="text" role="searchbox" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onFocus={openSearchKeyboard} onClick={openSearchKeyboard} onBlur={event => {
                 if (!keyboardRef.current?.contains(event.relatedTarget)) setSearchKeyboard(false)
