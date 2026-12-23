@@ -411,14 +411,14 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
   const gesture = useRef<{ pointer: number; x: number; y: number; started: number; preview: boolean } | null>(null)
   const swiped = useRef(false)
   const [dragX, setDragX] = useState(0)
-  const [flight, setFlight] = useState({ x: 0, scale: 1 })
+  const [flightX, setFlightX] = useState(0)
   const showingDiscardTarget = kind === 'audio' && dragX > 16
   useEffect(() => {
     if (camera.current) camera.current.srcObject = stream ?? null
   }, [stream])
   useEffect(() => { primary.current?.focus({ preventScroll: true }) }, [state])
   function discardVoice(distance = 0) {
-    setFlight({ x: distance, scale: state === 'preview' || showingDiscardTarget ? 1 : 2.3 })
+    setFlightX(distance)
     setDragX(0)
     discard()
   }
@@ -464,7 +464,7 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
     {state === 'discarded' ? <div role="status" className="relative flex h-14 items-center rounded-full bg-panel px-2">
       <span className="motion-safe:animate-[voice-trash_360ms_ease-out_both]"><VoiceTrashIcon /></span>
       <span className="sr-only">Демозапись удалена</span>
-      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 hidden size-[52px] place-items-center motion-safe:grid motion-safe:animate-[voice-throw_360ms_cubic-bezier(0.33,0,0.75,0.7)_both]" style={{ '--voice-travel-start': `${32 + flight.x}px`, '--voice-start-scale': flight.scale } as CSSProperties}>
+      <span aria-hidden="true" className="pointer-events-none absolute top-1/2 hidden size-[52px] -translate-1/2 place-items-center motion-safe:grid motion-safe:animate-[voice-throw_360ms_cubic-bezier(0.33,0,0.75,0.7)_both]" style={{ '--voice-travel-start': `${32 + flightX}px` } as CSSProperties}>
         <VoiceDiscardMic />
       </span>
     </div> : state === 'preview' && clip ? <>
