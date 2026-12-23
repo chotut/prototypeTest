@@ -673,6 +673,8 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const [selected, setSelected] = useState<SelectedMessage>()
   const [reference, setReference] = useState<ThreadReference>()
   const [videoToast, setVideoToast] = useState<{ author: string; time: string }>()
+  const [recordMode, setRecordMode] = useState<ThreadClip['kind']>('audio')
+  const recordPress = useRef<{ timer: number; pointer?: number; x?: number; y?: number; key?: string } | null>(null)
   const recorder = useThreadRecorder()
   const back = useRef<HTMLButtonElement>(null)
   const more = useRef<HTMLButtonElement>(null)
@@ -693,6 +695,28 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const status = recorder.error || note
   const keyboardOpen = messageKeyboard && recorder.state === 'idle'
 
+  function cancelRecordPress() {
+    if (!recordPress.current) return false
+    window.clearTimeout(recordPress.current.timer)
+    recordPress.current = null
+    return true
+  }
+
+  function beginRecordPress(source: { pointer?: number; x?: number; y?: number; key?: string }) {
+    if (recordPress.current) return
+    recordPress.current = { ...source, timer: window.setTimeout(() => {
+      recordPress.current = null
+      setAttachMenu(false)
+      setStickerMenu(false)
+      setMessageKeyboard(false)
+      void recorder.start(recordMode)
+    }, 400) }
+  }
+
+  function switchRecordMode() {
+    setRecordMode(mode => mode === 'audio' ? 'video' : 'audio')
+  }
+
   function openMessageKeyboard() {
     if (!hasNativeKeyboard()) setMessageKeyboard(true)
   }
@@ -707,6 +731,14 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   }
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    if (hasDraft || recorder.state !== 'idle') cancelRecordPress()
+    window.addEventListener('blur', cancelRecordPress)
+    return () => {
+      window.removeEventListener('blur', cancelRecordPress)
+      cancelRecordPress()
+    }
+  }, [hasDraft, recorder.state])
   useEffect(() => {
     const scroll = transcript.current
     if (scroll) scroll.scrollTop = scroll.scrollHeight
@@ -817,8 +849,27 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
             <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
           {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
-            : <button ref={micButton} type="button" aria-label="Записать голосовое сообщение" title="Демозапись без микрофона" onClick={() => { setAttachMenu(false); setStickerMenu(false); void recorder.start('audio') }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
-              <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="mic" /></span>
+            : <button ref={micButton} type="button" aria-label={recordMode === 'audio' ? 'Голосовое сообщение: удерживайте для записи, нажмите для смены режима' : 'Видеосообщение: удерживайте для записи, нажмите для смены режима'} title="Нажмите для смены режима, удерживайте для записи" onClick={event => {
+              if (event.detail === 0) switchRecordMode()
+            }} onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0 || recordPress.current) return
+              event.currentTarget.setPointerCapture(event.pointerId)
+              beginRecordPress({ pointer: event.pointerId, x: event.clientX, y: event.clientY })
+            }} onPointerMove={event => {
+              const press = recordPress.current
+              if (press?.pointer === event.pointerId && Math.hypot(event.clientX - (press.x ?? 0), event.clientY - (press.y ?? 0)) > 12) cancelRecordPress()
+            }} onPointerUp={event => {
+              if (recordPress.current?.pointer === event.pointerId && cancelRecordPress()) switchRecordMode()
+            }} onPointerCancel={cancelRecordPress} onLostPointerCapture={cancelRecordPress} onBlur={cancelRecordPress} onContextMenu={event => event.preventDefault()} onKeyDown={event => {
+              if (event.key !== ' ' && event.key !== 'Enter') return
+              event.preventDefault()
+              if (!event.repeat) beginRecordPress({ key: event.key })
+            }} onKeyUp={event => {
+              if (event.key !== ' ' && event.key !== 'Enter') return
+              event.preventDefault()
+              if (recordPress.current?.key === event.key && cancelRecordPress()) switchRecordMode()
+            }} className="relative grid size-11 shrink-0 touch-none select-none place-items-center rounded-full">
+              <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name={recordMode === 'audio' ? 'mic' : 'camera'} /></span>
             </button>}
         </div>
         {attachMenu && <div role="group" aria-label="Вложения" className="absolute bottom-full left-0 z-20 mb-2 grid gap-1 rounded-3xl bg-panel p-2 shadow-xl">
