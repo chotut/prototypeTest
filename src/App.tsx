@@ -204,6 +204,7 @@ function Toolbar({ onHome }: { onHome: () => void }) {
 type ThreadReference = { author: string; text: string; mode: 'reply' | 'quote' | 'forward' }
 type ThreadClip = { kind: 'audio'; duration: number } | { kind: 'video'; blob: Blob; duration: number }
 type ThreadMessage = { text: string; time: string; attachment?: File; reference?: ThreadReference; clip?: ThreadClip }
+type SentThreadMessage = ThreadMessage & { id: string }
 type RecordingSession = { recorder?: MediaRecorder; stream?: MediaStream; started: number; finishing?: boolean }
 const threadActions = [
   ['reply', 'Ответить'],
@@ -515,18 +516,21 @@ function ThreadAvatar({ community = false }: { community?: boolean }) {
   )
 }
 
-type SelectedMessage = { message: ThreadMessage; own: boolean; first: boolean; grouped: boolean; anchor: HTMLDivElement; trigger: HTMLButtonElement }
+type SelectedMessage = { message: ThreadMessage; messageId?: string; own: boolean; first: boolean; grouped: boolean; anchor: HTMLDivElement; trigger: HTMLButtonElement }
 
-function ThreadBubble({ message, own = false, first = false, grouped = false, onActions, onVideoPlay, preview = false }: {
-  message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean; onActions?: (selection: SelectedMessage) => void; onVideoPlay?: () => void; preview?: boolean
+function ThreadBubble({ message, messageId, own = false, first = false, grouped = false, onActions, onVideoPlay, preview = false }: {
+  message: ThreadMessage; messageId?: string; own?: boolean; first?: boolean; grouped?: boolean; onActions?: (selection: SelectedMessage) => void; onVideoPlay?: () => void; preview?: boolean
 }) {
   const anchor = useRef<HTMLDivElement>(null)
+  const voiceActions = useRef<HTMLButtonElement>(null)
   const ownVoice = own && message.clip?.kind === 'audio'
   function open(trigger: HTMLButtonElement) {
-    if (anchor.current) onActions?.({ message, own, first, grouped, anchor: anchor.current, trigger })
+    if (anchor.current) onActions?.({ message, messageId, own, first, grouped, anchor: anchor.current, trigger })
   }
   const bubble = (
-        <div ref={anchor} className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
+        <div ref={anchor} onClick={ownVoice && !preview ? event => {
+          if (voiceActions.current && event.target instanceof Element && !event.target.closest('button, a')) open(voiceActions.current)
+        } : undefined} className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
           {message.reference && <ThreadReferenceCard value={message.reference} />}
           {message.text && (preview
             ? <p className="min-h-11 max-w-full content-center text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</p>
@@ -535,7 +539,9 @@ function ThreadBubble({ message, own = false, first = false, grouped = false, on
           {message.attachment && <ThreadAttachment file={message.attachment} />}
           <div className="flex items-center justify-end gap-2">
             {!ownVoice && !message.text && (preview ? <span className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></span> : <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>)}
-            <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>
+            {ownVoice && !message.text && !preview
+              ? <button ref={voiceActions} type="button" aria-label="Действия с голосовым сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className={`${target} ${sf} text-right text-[12px]/4 text-muted`}>{message.time}</button>
+              : <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>}
           </div>
         </div>
   )
@@ -561,10 +567,10 @@ function ThreadAttachment({ file }: { file: File }) {
   return <a href={url || undefined} download={file.name} className="flex min-h-11 items-center text-[14px]/5 break-all underline">Вложение: {file.name}</a>
 }
 
-function MessageActions({ selected, topicId, onClose, onReference, onForward }: {
-  selected: SelectedMessage; topicId: number; onClose: () => void; onReference: (reference: ThreadReference) => void; onForward: (topicId: number, message: ThreadMessage) => void
+function MessageActions({ selected, topicId, onClose, onReference, onForward, onDelete }: {
+  selected: SelectedMessage; topicId: number; onClose: () => void; onReference: (reference: ThreadReference) => void; onForward: (topicId: number, message: ThreadMessage) => void; onDelete: (id: string) => void
 }) {
-  const { message, own, first, grouped, anchor, trigger } = selected
+  const { message, messageId, own, first, grouped, anchor, trigger } = selected
   const [view, setView] = useState<'actions' | 'quote' | 'forward'>('actions')
   const [destination, setDestination] = useState(topicId)
   const dialog = useRef<HTMLDialogElement>(null)
@@ -634,6 +640,7 @@ function MessageActions({ selected, topicId, onClose, onReference, onForward }: 
           if (action === 'reply') onReference({ mode: action, author, text })
           else setView(action)
         }} className={`${medium} flex min-h-12 items-center gap-3 rounded-full bg-[#262629] px-4 text-left text-[14px]/5 tracking-[0.04px] hover:bg-[#353538]`}><Icon name={action} />{label}</button>)}
+        {own && messageId && <button type="button" onClick={() => onDelete(messageId)} className={`${medium} min-h-12 rounded-full bg-[#262629] px-4 text-left text-[14px]/5 text-[#ff8276] hover:bg-[#353538]`}>Удалить</button>}
       </> : <>
         {view === 'quote' ? <>
           <label htmlFor="quote-fragment" className="text-sm">Выделите фрагмент</label>
@@ -659,9 +666,9 @@ function MessageActions({ selected, topicId, onClose, onReference, onForward }: 
   </dialog>
 }
 
-function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend, onForward }: {
-  topic: typeof topics[number]; time: string; settings: TopicState; messages: ThreadMessage[];
-  onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void; onForward: (topicId: number, message: ThreadMessage) => void;
+function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, onToggle, onSend, onForward, onDelete }: {
+  topic: typeof topics[number]; time: string; settings: TopicState; messages: SentThreadMessage[]; deletedSamples: string[];
+  onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void; onForward: (topicId: number, message: ThreadMessage) => void; onDelete: (id: string) => void;
 }) {
   const [draft, setDraft] = useState('')
   const [messageKeyboard, setMessageKeyboard] = useState(false)
@@ -808,13 +815,16 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
         <div className="mt-auto flex flex-col gap-4">
           <p className="text-center text-[14px]/5 tracking-[-0.08px] text-muted">21 ноября</p>
           <ThreadBubble first message={{ text: copy[0], time: '18:42' }} onActions={openActions} />
-          <ThreadBubble own message={{ text: copy[1], time: '18:44' }} onActions={openActions} />
+          {!deletedSamples.includes('sample-reply') && <ThreadBubble own messageId="sample-reply" message={{ text: copy[1], time: '18:44' }} onActions={openActions} />}
           <div className="grid gap-1">
             <ThreadBubble message={{ text: copy[2], time: '18:45' }} onActions={openActions} />
             <ThreadBubble grouped message={{ text: copy[3], time: '18:46' }} onActions={openActions} />
           </div>
-          {threadHistory[topic.id].map((text, index) => <ThreadBubble key={text} own={index % 2 === 0} message={{ text, time: `18:${48 + index * 2}` }} onActions={openActions} />)}
-          {messages.map((message, index) => <ThreadBubble key={index} own message={message} onActions={openActions} onVideoPlay={() => setVideoToast({ author: message.reference?.mode === 'forward' ? message.reference.author : 'Вы', time: message.time })} />)}
+          {threadHistory[topic.id].map((text, index) => {
+            const id = `sample-history-${index}`
+            return !deletedSamples.includes(id) && <ThreadBubble key={id} own={index % 2 === 0} messageId={id} message={{ text, time: `18:${48 + index * 2}` }} onActions={openActions} />
+          })}
+          {messages.map(message => <ThreadBubble key={message.id} own messageId={message.id} message={message} onActions={openActions} onVideoPlay={() => setVideoToast({ author: message.reference?.mode === 'forward' ? message.reference.author : 'Вы', time: message.time })} />)}
         </div>
       </div>
       {videoToast && <div className="absolute inset-x-3 top-[190px] z-10 flex items-center gap-2 rounded-full bg-[#29292c] px-3">
@@ -889,7 +899,12 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
         </div>}
       </form>}
       {keyboardOpen && <ScreenKeyboard keyboardRef={messageKeys} className="relative z-40 mt-2 max-h-[46dvh] shrink-0 overflow-y-auto" onKey={key => typeScreenKey(messageInput.current, draft, key, setDraft)} onClose={closeMessageKeyboard} onExit={() => setMessageKeyboard(false)} inputRef={messageInput} actionLabel="Отправить" actionDisabled={!hasDraft} onAction={() => messageForm.current?.requestSubmit()} />}
-      {selected && <MessageActions selected={selected} topicId={topic.id} onClose={() => setSelected(undefined)} onReference={value => {
+      {selected && <MessageActions selected={selected} topicId={topic.id} onClose={() => setSelected(undefined)} onDelete={id => {
+        setSelected(undefined)
+        onDelete(id)
+        setNote('Сообщение удалено')
+        requestAnimationFrame(() => transcript.current?.focus({ preventScroll: true }))
+      }} onReference={value => {
         setSelected(undefined); setReference(value)
         requestAnimationFrame(() => messageInput.current?.focus())
       }} onForward={(destination, message) => {
@@ -946,7 +961,9 @@ export default function App() {
   const [surface, setSurface] = useState<Surface | null>(null)
   const [showTopics, setShowTopics] = useState(false)
   const [threadId, setThreadId] = useState<number | null>(null)
-  const [threadMessages, setThreadMessages] = useState<Record<number, ThreadMessage[]>>({})
+  const [threadMessages, setThreadMessages] = useState<Record<number, SentThreadMessage[]>>({})
+  const [deletedSamples, setDeletedSamples] = useState<Record<number, string[]>>({})
+  const nextMessageId = useRef(0)
   const [filter, setFilter] = useState<Filter>('Все')
   const [query, setQuery] = useState('')
   const [searchKeyboard, setSearchKeyboard] = useState(false)
@@ -984,6 +1001,19 @@ export default function App() {
       document.removeEventListener('keydown', escape)
     }
   }, [menu])
+
+  function addThreadMessage(topicId: number, message: ThreadMessage) {
+    const stored = { ...message, id: `sent-${nextMessageId.current++}` }
+    setThreadMessages(current => ({ ...current, [topicId]: [...(current[topicId] ?? []), stored] }))
+  }
+
+  function deleteThreadMessage(topicId: number, id: string) {
+    if (id.startsWith('sample-')) {
+      setDeletedSamples(current => ({ ...current, [topicId]: [...new Set([...(current[topicId] ?? []), id])] }))
+    } else {
+      setThreadMessages(current => ({ ...current, [topicId]: (current[topicId] ?? []).filter(message => message.id !== id) }))
+    }
+  }
 
   function toggle(id: number, key: keyof TopicState) {
     setSettings(current => {
@@ -1075,7 +1105,7 @@ export default function App() {
                     <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
                       <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{shownLikes || null}
                     </button>
-                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{Math.max(replies, threadCopy[id].length + threadHistory[id].length - 1) + (threadMessages[id]?.length ?? 0)}</button>
+                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{Math.max(replies, threadCopy[id].length + threadHistory[id].length - 1) + (threadMessages[id]?.length ?? 0) - (deletedSamples[id]?.length ?? 0)}</button>
                     {shownUnread > 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+{shownUnread}</span>}
                   </div>
                   {opened && (
@@ -1153,7 +1183,7 @@ export default function App() {
           </section>
         </main>
       )}
-      {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => setThreadMessages(current => ({ ...current, [threadId]: [...(current[threadId] ?? []), message] }))} onForward={(destination, message) => setThreadMessages(current => ({ ...current, [destination]: [...(current[destination] ?? []), message] }))} />}
+      {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} deletedSamples={deletedSamples[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => addThreadMessage(threadId, message)} onForward={addThreadMessage} onDelete={id => deleteThreadMessage(threadId, id)} />}
       {showTopics && threadId === null && searchKeyboard ? (
         <ScreenKeyboard keyboardRef={keyboardRef} inputRef={searchRef} className="col-start-1 row-start-1 z-40 self-end" onKey={key => typeScreenKey(searchRef.current, query, key, setQuery)} onClose={closeSearchKeyboard} onExit={() => setSearchKeyboard(false)} actionLabel="Найти" onAction={closeSearchKeyboard} />
       ) : <Toolbar onHome={() => threadId !== null ? closeThread() : showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />}
