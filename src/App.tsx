@@ -202,7 +202,6 @@ export default function App() {
     yesterday.toDateString() === previousDay.toDateString() ? 'вчера' : dateFormat.format(yesterday),
     '16.01.2007',
   ]
-  const sortedTopics = [...topics].sort((a, b) => Number(!!settings[b.id]?.pinned) - Number(!!settings[a.id]?.pinned))
   const dialogTitle = surface?.kind === 'topics' ? 'Обсуждения'
     : surface?.kind === 'events' ? 'Ближайшие события'
     : surface?.kind === 'topic' ? topics[surface.index].title
@@ -222,7 +221,7 @@ export default function App() {
         <section className="rounded-3xl bg-panel px-4 pt-6 pb-4">
           <SectionTitle title="Обсуждения" onAll={() => setSurface({ kind: 'topics' })} />
           <div className="flex flex-col gap-4">
-            {sortedTopics.map(({ id, title, likes, replies }, index) => {
+            {topics.map(({ id, title, likes, replies }, index) => {
               const state = settings[id] ?? initialTopic
               const opened = menu === id
               return (
@@ -266,7 +265,7 @@ export default function App() {
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
         {surface.kind === 'topics' && <ul className="divide-y divide-[#e1e1f817]">
-          {sortedTopics.map(({ id, title }) => <li key={id}><button onClick={() => setSurface({ kind: 'topic', index: id })} className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-[14px]/5">{settings[id]?.pinned && <Icon name="pinMark" />}{title}</button></li>)}
+          {topics.map(({ id, title }) => <li key={id}><button onClick={() => setSurface({ kind: 'topic', index: id })} className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-[14px]/5">{settings[id]?.pinned && <Icon name="pinMark" />}{title}</button></li>)}
         </ul>}
         {surface.kind === 'topic' && <p className="text-[14px]/5 text-muted">{topics[surface.index].replies ? 'Комментарии не загружены в прототип.' : 'Комментариев пока нет.'}</p>}
         {surface.kind === 'news' && <><Image key={surface.index} file={news[surface.index][0]} className="aspect-video w-full rounded-2xl object-cover" /><p className="mt-4 text-[14px]/5 text-muted">25 ноября • Маркетинг</p></>}
