@@ -67,6 +67,13 @@ const threadCopy = [
   ['Ищу спокойный маршрут на выходные, желательно без течения.', 'Хочется уложиться примерно в час.', 'Для начала подойдёт озеро или защищённая бухта, где разрешён выход на воду.', 'Держись ближе к берегу и проверь прогноз: даже на озере ветер может усилиться.'],
   ['Где храните сап зимой и нужно ли полностью его сдувать?', 'Можно оставить в чехле до весны?', 'Сначала промой и полностью высуши доску.', 'Дальше ориентируйся на инструкцию производителя. Чехол держи в сухом месте без резких перепадов температуры.'],
 ] as const
+const threadHistory = [
+  ['Смотрю на алюминий и карбон. Разница сильно чувствуется?', 'На длинной прогулке вес заметнее, особенно если гребёшь без остановок.', 'Я часто вожу доску в поезде. Цельное точно не поместится.', 'Тогда попробуй трёхсекционное. В магазине проверь, нет ли люфта в соединениях.', 'А лопасть лучше брать побольше?', 'Для спокойного темпа начни со средней. Если есть прокат, возьми две модели на пробу.'],
+  ['Вчера на озере ветер усилился уже после старта.', 'На будущее проверь не только скорость ветра, но и порывы на всё время прогулки.', 'На что смотреть, если на воде уже появилась рябь?', 'Если ветер сносит от берега, не продолжай маршрут. Выбирай ближайший безопасный выход.', 'Попробую в следующий раз потренироваться ближе к берегу.', 'Хороший план. Для тренировки выбери спокойный день и возьми напарника.'],
+  ['Я взял воду и гермочехол. Нужна ли ещё сменная одежда?', 'Сухая футболка и полотенце пригодятся после прогулки. Их можно оставить на берегу.', 'А как закрепить воду на доске?', 'Используй багажную сетку, если она есть, чтобы бутылка не укатилась при наклоне.', 'На первый раз планирую всего полчаса.', 'Отлично. Оставь время на настройку доски и не уходи далеко от места старта.'],
+  ['Кто-нибудь стартовал со стороны парка?', 'Там есть пологий берег, но перед выездом проверь, открыт ли доступ к воде.', 'Утром там спокойнее, чем вечером?', 'Часто да, но лучше ориентироваться на прогноз для конкретного дня.', 'Тогда начнём с короткого круга вдоль берега.', 'Отметьте место выхода заранее и оставьте запас времени на обратный путь.'],
+  ['После последней прогулки на доске остался песок.', 'Смой его пресной водой и дай доске высохнуть с обеих сторон.', 'Подойдёт отапливаемая кладовка?', 'Да, если сухо и доска не лежит вплотную к батарее.', 'Куда убрать весло и плавник?', 'Высуши их отдельно. Плавник можно положить в карман чехла, чтобы он не давил на доску.'],
+] as const
 const filters = ['Все', 'Непрочитанные', 'Активные'] as const
 type Filter = typeof filters[number]
 
@@ -190,7 +197,7 @@ function Toolbar({ onHome }: { onHome: () => void }) {
 }
 
 type ThreadReference = { author: string; text: string; mode: 'reply' | 'quote' | 'forward' }
-type ThreadClip = { blob: Blob; kind: 'audio' | 'video'; duration: number }
+type ThreadClip = { kind: 'audio'; duration: number } | { kind: 'video'; blob: Blob; duration: number }
 type ThreadMessage = { text: string; time: string; attachment?: File; reference?: ThreadReference; clip?: ThreadClip }
 type RecordingSession = { recorder?: MediaRecorder; stream?: MediaStream; started: number; finishing?: boolean }
 const threadActions = [
@@ -214,11 +221,29 @@ function ClipPlayer({ clip, preview = false, onVideoPlay }: { clip: ThreadClip; 
   const [elapsed, setElapsed] = useState(0)
   const [failed, setFailed] = useState(false)
   const player = useRef<HTMLMediaElement | null>(null)
+  const demoOffset = useRef(0)
   useEffect(() => {
+    if (clip.kind !== 'video') return
     const next = URL.createObjectURL(clip.blob)
     setUrl(next)
     return () => URL.revokeObjectURL(next)
   }, [clip])
+  useEffect(() => {
+    if (clip.kind !== 'audio' || !playing) return
+    const started = performance.now() - demoOffset.current * 1000
+    const timer = window.setInterval(() => {
+      const position = (performance.now() - started) / 1000
+      if (position >= clip.duration) {
+        demoOffset.current = 0
+        setElapsed(0)
+        setPlaying(false)
+      } else {
+        demoOffset.current = position
+        setElapsed(position)
+      }
+    }, 50)
+    return () => window.clearInterval(timer)
+  }, [clip, playing])
   const mediaProps = {
     src: url || undefined,
     preload: 'metadata',
@@ -231,25 +256,27 @@ function ClipPlayer({ clip, preview = false, onVideoPlay }: { clip: ThreadClip; 
   if (failed) return <p role="status" className="text-sm text-muted">Не удалось воспроизвести запись.</p>
   const video = clip.kind === 'video'
   const toggle = () => {
+    if (!video) { setPlaying(current => !current); return }
     const element = player.current
     if (!element) return
     if (element.paused) void element.play().catch(() => setFailed(true))
     else element.pause()
   }
-  return <div className={video ? `relative mx-auto aspect-square w-40 max-w-full rounded-full bg-black ${preview ? 'mb-2' : ''}` : 'flex min-w-0 items-center gap-1'}>
+  return <div className={video ? `relative mx-auto aspect-square w-40 max-w-full rounded-full bg-black ${preview ? 'mb-2' : ''}` : `flex min-w-0 items-center gap-1 ${preview ? 'rounded-full bg-[#0cc44d] px-1 text-[#092713]' : ''}`}>
     {video ? <>
       <Image file="307b116312d9f249.svg" className="absolute left-1/2 top-1/2 max-w-none -translate-1/2" />
       <Image file="104e1f31cf4289e7.svg" className="absolute right-0 top-0 max-w-none" />
       <video {...mediaProps} ref={element => { player.current = element }} playsInline className="absolute inset-[3px] size-[calc(100%-6px)] rounded-full object-cover" />
-    </> : <audio {...mediaProps} ref={element => { player.current = element }} />}
-    <button type="button" aria-label={playing ? 'Поставить на паузу' : video ? 'Воспроизвести видео' : 'Воспроизвести аудио'} onClick={toggle} className={`grid size-11 shrink-0 place-items-center rounded-full bg-black/60 ${video ? 'absolute inset-0 m-auto' : ''}`}><Icon name={playing ? 'videoPause' : video ? 'videoPlay' : 'audioPlay'} /></button>
-    {!video && <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-[2px] overflow-hidden">{[2, 4, 9, 14, 8, 4, 2, 4, 10, 16, 20, 16, 11, 8, 4, 2, 4, 6, 3, 2].map((height, i) => <span key={i} className={`w-0.5 shrink-0 rounded-full ${i / 20 < elapsed / clip.duration ? 'bg-ink' : 'bg-muted'}`} style={{ height }} />)}</div>}
-    <span className={`${sf} whitespace-nowrap text-xs text-ink ${video ? 'absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-2' : ''}`}>{mediaTime(playing ? elapsed : clip.duration)}</span>
+    </> : null}
+    {!video && !preview && <span className="sr-only">Демозапись без звука</span>}
+    <button type="button" aria-label={playing ? 'Поставить на паузу' : video ? 'Воспроизвести видео' : 'Воспроизвести демозапись без звука'} onClick={toggle} className={`grid size-11 shrink-0 place-items-center rounded-full ${video ? 'absolute inset-0 m-auto bg-black/60' : preview ? '' : 'bg-black/60'}`}><Icon name={playing ? 'videoPause' : video ? 'videoPlay' : 'audioPlay'} /></button>
+    {!video && <div aria-hidden="true" className="flex min-w-0 flex-1 items-center gap-px overflow-hidden">{[2, 4, 9, 14, 8, 4, 2, 4, 10, 16, 20, 16, 11, 8, 4, 2, 4, 6, 3, 2].map((height, i) => <span key={i} className={`min-w-px flex-1 rounded-full ${i / 20 < elapsed / clip.duration ? 'bg-current' : preview ? 'bg-[#155f30]' : 'bg-muted'}`} style={{ height }} />)}</div>}
+    <span className={`${sf} whitespace-nowrap text-xs ${video ? 'absolute bottom-2 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-2' : preview ? 'pr-2' : ''}`}>{mediaTime(playing || elapsed > 0 ? elapsed : clip.duration)}</span>
   </div>
 }
 
 function useThreadRecorder() {
-  const [state, setState] = useState<'idle' | 'requesting' | 'recording' | 'locked' | 'preview'>('idle')
+  const [state, setState] = useState<'idle' | 'requesting' | 'recording' | 'locked' | 'preview' | 'discarded'>('idle')
   const [kind, setKind] = useState<ThreadClip['kind']>('audio')
   const [elapsed, setElapsed] = useState(0)
   const [clip, setClip] = useState<ThreadClip>()
@@ -258,6 +285,12 @@ function useThreadRecorder() {
   const session = useRef<RecordingSession | null>(null)
   const stop = (discard = false) => {
     const current = session.current
+    if (current && kind === 'audio' && !discard) {
+      session.current = null
+      setClip({ kind: 'audio', duration: Math.min(60, Math.max(1, (performance.now() - current.started) / 1000)) })
+      setState('preview')
+      return
+    }
     if (current?.recorder && !discard) {
       if (!current.finishing && current.recorder.state !== 'inactive') { current.finishing = true; current.recorder.stop() }
       return
@@ -279,23 +312,33 @@ function useThreadRecorder() {
     if (state !== 'recording' && state !== 'locked') return
     const timer = window.setInterval(() => {
       if (!session.current) return
-      const seconds = (Date.now() - session.current.started) / 1000
+      const seconds = (performance.now() - session.current.started) / 1000
       setElapsed(seconds)
       if (seconds >= 60) stop()
     }, 50)
     return () => window.clearInterval(timer)
+  }, [state, kind])
+  useEffect(() => {
+    if (state !== 'discarded') return
+    const timer = window.setTimeout(() => setState('idle'), 400)
+    return () => window.clearTimeout(timer)
   }, [state])
   async function start(nextKind: ThreadClip['kind']) {
     if (session.current) return
     setError('')
     setKind(nextKind)
     setElapsed(0)
+    if (nextKind === 'audio') {
+      session.current = { started: performance.now() }
+      setState('recording')
+      return
+    }
     setState('requesting')
     const current: RecordingSession = { started: 0 }
     session.current = current
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') throw new Error()
-      const input = await navigator.mediaDevices.getUserMedia({ audio: true, video: nextKind === 'video' ? { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } } : false })
+      const input = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } } })
       if (session.current !== current) { input.getTracks().forEach(track => track.stop()); return }
       current.stream = input
       const recorder = new MediaRecorder(input)
@@ -308,55 +351,68 @@ function useThreadRecorder() {
         session.current = null
         setStream(undefined)
         if (!pieces.length) { setError('Запись не получилась. Попробуйте ещё раз.'); setState('idle'); return }
-        setClip({ blob: new Blob(pieces, { type: recorder.mimeType || pieces[0].type }), kind: nextKind, duration: (Date.now() - current.started) / 1000 })
+        setClip({ blob: new Blob(pieces, { type: recorder.mimeType || pieces[0].type }), kind: nextKind, duration: (performance.now() - current.started) / 1000 })
         setState('preview')
       }
       recorder.onerror = () => {
         if (session.current === current) { stop(true); setError('Не удалось завершить запись.') }
       }
-      current.started = Date.now()
+      current.started = performance.now()
       recorder.start()
       setStream(input)
       setState('recording')
     } catch {
       if (session.current === current) {
         stop(true)
-        setError(nextKind === 'video' ? 'Камера или микрофон недоступны. Проверьте разрешения браузера.' : 'Микрофон недоступен. Проверьте разрешения браузера.')
+        setError('Камера или микрофон недоступны. Проверьте разрешения браузера.')
       }
     }
   }
-  return { state, kind, elapsed, clip, stream, error, setError, start, stop, lock: () => setState('locked') }
+  const discard = () => { stop(true); if (kind === 'audio') setState('discarded') }
+  return { state, kind, elapsed, clip, stream, error, setError, start, stop, discard, lock: () => setState('locked') }
 }
 
 function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useThreadRecorder>; onSend: (clip: ThreadClip) => void }) {
-  const { state, kind, elapsed, clip, stream, stop } = recorder
+  const { state, kind, elapsed, clip, stream, stop, discard } = recorder
   const camera = useRef<HTMLVideoElement>(null)
+  const primary = useRef<HTMLButtonElement>(null)
   const gesture = useRef<{ x: number; y: number } | null>(null)
   const swiped = useRef(false)
   useEffect(() => {
     if (camera.current) camera.current.srcObject = stream ?? null
   }, [stream])
-  return <div className="relative z-20 mx-2 shrink-0">
-    {state === 'preview' && clip ? <>
+  useEffect(() => { primary.current?.focus({ preventScroll: true }) }, [state])
+  return <div className="relative z-20 mx-2 shrink-0" onKeyDown={event => {
+    if (event.key === 'Escape' && state !== 'discarded') { event.preventDefault(); discard() }
+  }}>
+    {state === 'discarded' ? <div role="status" className="relative flex h-14 items-center rounded-full bg-panel px-2">
+      <span className="grid size-11 place-items-center rounded-full bg-[#253528]"><Icon name="trash" /></span>
+      <span className="sr-only">Демозапись удалена</span>
+      <span className="absolute left-[58%] grid size-11 -translate-x-1/2 place-items-center rounded-full bg-[#253528]"><span className="grid size-9 place-items-center rounded-full bg-[#0cc44d]"><Icon name="mic" /></span></span>
+    </div> : state === 'preview' && clip ? <>
+      {clip.kind === 'audio' && <p role="status" className="mb-1 px-2 text-[14px]/5 text-muted">Демозапись · без звука</p>}
       {clip.kind === 'video' && <ClipPlayer clip={clip} preview />}
       <div className="flex min-h-14 items-center gap-2 rounded-full bg-panel px-2">
-        <button type="button" aria-label="Удалить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#29292c]" onClick={() => stop(true)}><Icon name="trash" /></button>
+        <button type="button" aria-label="Удалить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#253528]" onClick={discard}><Icon name="trash" /></button>
         <div className="min-w-0 flex-1">{clip.kind === 'audio' ? <ClipPlayer clip={clip} preview /> : <p className="text-sm">Видео · {mediaTime(clip.duration)}</p>}</div>
-        <button type="button" aria-label="Отправить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a9d3b]" onClick={() => { onSend(clip); stop(true) }}><Icon name="send" /></button>
+        <button ref={primary} type="button" aria-label="Отправить запись" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0cc44d]" onClick={() => { onSend(clip); stop(true) }}><Icon name="send" /></button>
       </div>
     </> : <>
       {kind === 'video' && stream && <video ref={camera} muted autoPlay playsInline aria-label="Предпросмотр камеры" className="mx-auto mb-2 size-40 rounded-full border-2 border-[#0cc44d] object-cover" />}
+      {kind === 'audio' && <p role="status" className="mb-1 px-2 text-[14px]/5 text-muted">Имитация записи · микрофон выключен</p>}
       <div className="relative flex min-h-14 items-center gap-1 rounded-full bg-panel px-3">
         {state === 'requesting' ? <p role="status" className="min-w-0 flex-1 text-sm">Ожидание разрешения…</p> : <>
           <Icon name={state === 'locked' ? 'lockedDot' : 'recordingDot'} />
           <span className="shrink-0 font-roboto text-[13px]/5 tabular-nums">{mediaTime(elapsed)},{String(Math.floor(elapsed % 1 * 100)).padStart(2, '0')}</span>
         </>}
-        <button type="button" aria-label="Отменить запись" onClick={() => stop(true)} className="flex min-h-11 items-center gap-1 rounded-full px-1 text-[13px] text-muted">
+        <button type="button" aria-label="Отменить запись" onClick={discard} className={`flex min-h-11 items-center gap-1 rounded-full px-1 text-[13px] ${state === 'locked' ? 'ml-2 text-[#26d664] min-[330px]:ml-12' : 'text-muted'}`}>
           {state === 'recording' && <Icon name="cancelSwipe" />}{state === 'recording' ? 'Влево — отмена' : 'Отмена'}
         </button>
         {state !== 'requesting' && <div className="absolute right-0 top-1/2 grid size-16 -translate-y-1/2 place-items-center">
-          {state === 'recording' && <button type="button" aria-label="Зафиксировать запись" onClick={recorder.lock} className="absolute bottom-full mb-2 grid min-h-11 min-w-11 place-items-center rounded-full bg-[#253528] p-1"><Icon name="lock" /><Icon name="swipeUp" /></button>}
-          <button type="button" aria-label="Остановить запись" onClick={event => {
+          <button type="button" aria-label={state === 'recording' ? 'Зафиксировать запись' : 'Завершить зафиксированную запись'} onClick={state === 'recording' ? recorder.lock : () => stop()} className="absolute bottom-full z-10 mb-8 grid min-h-11 min-w-11 place-items-center rounded-full bg-[#253528] p-1">
+            {state === 'recording' ? <><Icon name="lock" /><Icon name="swipeUp" /></> : <Icon name="stop" />}
+          </button>
+          <button ref={primary} type="button" aria-label="Остановить запись" onClick={event => {
             if (event.detail && swiped.current) { swiped.current = false; return }
             stop()
           }} onPointerDown={event => {
@@ -366,10 +422,10 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
             const start = gesture.current
             gesture.current = null
             if (!start || state !== 'recording') return
-            if (start.x - event.clientX > 36) { swiped.current = true; stop(true) }
+            if (start.x - event.clientX > 36) { swiped.current = true; discard() }
             else if (start.y - event.clientY > 28) { swiped.current = true; recorder.lock() }
           }} className="relative grid size-14 touch-none place-items-center rounded-full bg-[#0cc44d]">
-            {state === 'recording' && kind === 'audio' ? <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2"><Icon name="recordingButton" /></span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
+            {kind === 'audio' ? <span className="pointer-events-none absolute left-1/2 top-1/2 -translate-1/2"><Icon name="recordingButton" /></span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
           </button>
         </div>}
       </div>
@@ -486,6 +542,10 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
   const filePicker = useRef<HTMLInputElement>(null)
   const messageInput = useRef<HTMLInputElement>(null)
   const transcript = useRef<HTMLDivElement>(null)
+  const transcriptContent = useRef<HTMLDivElement>(null)
+  const scrollThumb = useRef<HTMLSpanElement>(null)
+  const micButton = useRef<HTMLButtonElement>(null)
+  const wasRecording = useRef(false)
   const copy = threadCopy[topic.id]
   const hasDraft = Boolean(draft.trim() || attachment)
   const openActions = (message: ThreadMessage, own: boolean) => {
@@ -493,12 +553,38 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
     setSelected({ message, own })
   }
   const status = recorder.error || note
+  function syncTranscriptThumb() {
+    const scroll = transcript.current
+    const thumb = scrollThumb.current
+    if (!scroll || !thumb) return
+    const range = scroll.scrollHeight - scroll.clientHeight
+    thumb.hidden = range <= 1 || scroll.clientHeight <= 16
+    if (thumb.hidden) return
+    const track = scroll.clientHeight - 16
+    const height = Math.min(track, Math.max(24, track * scroll.clientHeight / scroll.scrollHeight))
+    thumb.style.height = `${height}px`
+    thumb.style.transform = `translateY(${Math.max(0, Math.min(1, scroll.scrollTop / range)) * (track - height)}px)`
+  }
 
   useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
   useEffect(() => {
     const scroll = transcript.current
     if (scroll) scroll.scrollTop = scroll.scrollHeight
+    syncTranscriptThumb()
   }, [messages.length, recorder.state, Boolean(reference)])
+  useEffect(() => {
+    if (!transcript.current || !transcriptContent.current) return
+    const observer = new ResizeObserver(syncTranscriptThumb)
+    observer.observe(transcript.current)
+    observer.observe(transcriptContent.current)
+    return () => observer.disconnect()
+  }, [])
+  useEffect(() => {
+    if (recorder.state !== 'idle') { wasRecording.current = true; return }
+    if (!wasRecording.current) return
+    wasRecording.current = false
+    ;(micButton.current ?? messageInput.current)?.focus({ preventScroll: true })
+  }, [recorder.state])
   useEffect(() => {
     if (options) optionGroup.current?.querySelector('button')?.focus()
   }, [options])
@@ -544,8 +630,9 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
         </div>}
       </header>
 
-      <div ref={transcript} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] focus-visible:-outline-offset-2">
-        <div className="mt-auto flex flex-col gap-4">
+      <div className="relative flex min-h-0 flex-1">
+        <div ref={transcript} onScroll={syncTranscriptThumb} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] focus-visible:-outline-offset-2">
+        <div ref={transcriptContent} className="mt-auto flex flex-col gap-4">
           <p className="text-center text-[14px]/5 tracking-[-0.08px] text-muted">21 ноября</p>
           <ThreadBubble first message={{ text: copy[0], time: '18:42' }} onActions={openActions} />
           <ThreadBubble own message={{ text: copy[1], time: '18:44' }} onActions={openActions} />
@@ -553,8 +640,11 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
             <ThreadBubble message={{ text: copy[2], time: '18:45' }} onActions={openActions} />
             <ThreadBubble grouped message={{ text: copy[3], time: '18:46' }} onActions={openActions} />
           </div>
+          {threadHistory[topic.id].map((text, index) => <ThreadBubble key={text} own={index % 2 === 0} message={{ text, time: `18:${48 + index * 2}` }} onActions={openActions} />)}
           {messages.map((message, index) => <ThreadBubble key={index} own message={message} onActions={openActions} onVideoPlay={() => setVideoToast({ author: message.reference?.mode === 'forward' ? message.reference.author : 'Вы', time: message.time })} />)}
         </div>
+        </div>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-y-2 right-[3px] w-[3px] rounded-full bg-[#242426]"><span ref={scrollThumb} hidden className="absolute inset-x-0 top-0 rounded-full bg-[#75757d]" /></div>
       </div>
       {videoToast && <div className="absolute inset-x-3 top-[190px] z-10 flex items-center gap-2 rounded-full bg-[#29292c] px-3">
         <Icon name="videoToast" /><span role="status" className={`${sf} flex min-w-0 flex-1 flex-wrap gap-x-2 py-2 text-xs`}>{videoToast.author}<span className="text-muted">в {videoToast.time}</span></span>
@@ -596,7 +686,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
             <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
           {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a9d3b]"><Icon name="send" /></button>
-            : <button type="button" aria-label="Записать голосовое сообщение" onClick={() => { setAttachMenu(false); setStickerMenu(false); void recorder.start('audio') }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
+            : <button ref={micButton} type="button" aria-label="Записать голосовое сообщение" title="Демозапись без микрофона" onClick={() => { setAttachMenu(false); setStickerMenu(false); void recorder.start('audio') }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
               <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="mic" /></span>
             </button>}
         </div>
@@ -768,7 +858,7 @@ export default function App() {
                     <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
                       <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{shownLikes || null}
                     </button>
-                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{replies + (threadMessages[id]?.length ?? 0)}</button>
+                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{Math.max(replies, threadCopy[id].length + threadHistory[id].length - 1) + (threadMessages[id]?.length ?? 0)}</button>
                     {shownUnread > 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+{shownUnread}</span>}
                   </div>
                   {opened && (
