@@ -727,7 +727,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
 
   function handleMessageBlur(event: React.FocusEvent) {
     const next = event.relatedTarget
-    if (next === messageInput.current || messageKeys.current?.contains(next) || next?.closest('[data-message-emoji]')) return
+    if (next === messageInput.current || messageKeys.current?.contains(next) || next?.closest('[data-message-focus]')) return
     setMessageKeyboard(false)
   }
 
@@ -854,9 +854,9 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           </button>
           <div data-text-entry className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
             <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} onFocus={openMessageKeyboard} onClick={openMessageKeyboard} onBlur={handleMessageBlur} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted focus-visible:outline-none" style={{ fontVariationSettings: '"wdth" 100' }} />
-            <button type="button" data-message-emoji aria-label="Стикеры" aria-expanded={stickerMenu} onMouseDown={keepMessageFocus} onBlur={handleMessageBlur} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
+            <button type="button" data-message-focus aria-label="Стикеры" aria-expanded={stickerMenu} onMouseDown={keepMessageFocus} onBlur={handleMessageBlur} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
-          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
+          {hasDraft ? <button type="submit" data-message-focus aria-label="Отправить сообщение" onMouseDown={keepMessageFocus} onBlur={handleMessageBlur} className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
             : <button ref={micButton} type="button" aria-label={recordMode === 'audio' ? 'Голосовое сообщение: удерживайте для записи, нажмите для смены режима' : 'Видеосообщение: удерживайте для записи, нажмите для смены режима'} title="Нажмите для смены режима, удерживайте для записи" onClick={event => {
               if (event.detail === 0) switchRecordMode()
             }} onPointerDown={event => {
@@ -884,7 +884,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
           <button type="button" className="flex min-h-11 items-center gap-2 rounded-full bg-[#262629] px-3 text-sm" onClick={() => { setAttachMenu(false); filePicker.current?.click() }}><Icon name="paperclip" />Прикрепить файл</button>
           <button type="button" className="flex min-h-11 items-center gap-2 rounded-full bg-[#262629] px-3 text-sm" onClick={() => { setAttachMenu(false); void recorder.start('video') }}><Icon name="camera" />Записать видео</button>
         </div>}
-        {stickerMenu && <div role="group" data-message-emoji aria-label="Стикеры" onMouseDown={keepMessageFocus} onBlur={handleMessageBlur} className="absolute right-2 bottom-full z-20 mb-2 flex max-w-full flex-wrap rounded-3xl bg-panel p-1">
+        {stickerMenu && <div role="group" data-message-focus aria-label="Стикеры" onMouseDown={keepMessageFocus} onBlur={handleMessageBlur} className="absolute right-2 bottom-full z-20 mb-2 flex max-w-full flex-wrap rounded-3xl bg-panel p-1">
           {['👍', '❤️', '👏', '😊', '🌊'].map(sticker => <button type="button" key={sticker} className="size-11 rounded-full text-xl hover:bg-white/10" onClick={() => { setDraft(current => `${current} ${sticker}`.trimStart()); setStickerMenu(false); messageInput.current?.focus() }}>{sticker}</button>)}
         </div>}
       </form>}
