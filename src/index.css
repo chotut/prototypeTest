@@ -1,13 +1,42 @@
 @import 'tailwindcss';
 
+@font-face { font-family: 'Alfa Interface Sans:Regular'; src: url('/fonts/Alfa_Interface_Sans-Regular.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Alfa Interface Sans:Medium'; src: url('/fonts/Alfa_Interface_Sans-Medium.ttf') format('truetype'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'Alfa Interface Sans:Bold'; src: url('/fonts/Alfa_Interface_Sans-Bold.ttf') format('truetype'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'SF Pro Text:Regular'; src: url('/fonts/SF_Pro_Text-Regular.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'SF Pro Text:Medium'; src: url('/fonts/SF_Pro_Text-Medium.ttf') format('truetype'); font-style: normal; font-weight: 500; font-display: swap; }
+@font-face { font-family: 'SF Pro Text:Bold'; src: url('/fonts/SF_Pro_Text-Bold.ttf') format('truetype'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'SF Pro Display:Bold'; src: url('/fonts/SF_Pro_Display-Bold.otf') format('opentype'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Roboto:Regular'; src: url('https://static.figma.com/font/Roboto_wdth_wght__3') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
+
+@theme {
+  --font-alfa: 'Alfa Interface Sans:Regular', Arial, sans-serif;
+  --font-alfa-medium: 'Alfa Interface Sans:Medium', Arial, sans-serif;
+  --font-alfa-bold: 'Alfa Interface Sans:Bold', Arial, sans-serif;
+  --font-sf-text: 'SF Pro Text:Regular', Arial, sans-serif;
+  --font-sf-bold: 'SF Pro Text:Bold', Arial, sans-serif;
+  --color-panel: #1c1c1e;
+  --color-ink: #f0f0f0;
+  --color-muted: #909099;
+}
+
 @layer base {
   html {
+    color-scheme: dark;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :where(a, button, input, select, textarea, summary, [role='button'], [role='tab']):focus-visible {
-    outline: 2px solid currentColor;
+  body {
+    background: #121213;
+    color: var(--color-ink);
+    font-family: var(--font-alfa);
+  }
+
+  button { cursor: pointer; }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid #81b9ff;
     outline-offset: 2px;
   }
 
