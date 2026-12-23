@@ -487,18 +487,19 @@ function ThreadAvatar({ community = false }: { community?: boolean }) {
 }
 
 function ThreadBubble({ message, own = false, first = false, grouped = false, onActions, onVideoPlay }: { message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean; onActions: (message: ThreadMessage, own: boolean) => void; onVideoPlay?: () => void }) {
+  const ownVoice = own && message.clip?.kind === 'audio'
   return (
     <div className={`flex ${own ? 'justify-end pl-8' : grouped ? 'pr-8 pl-10' : 'gap-2 pr-8'}`}>
       {!own && !grouped && <ThreadAvatar />}
       <div className={`flex min-w-0 flex-col items-start gap-1 ${own || grouped || !first ? 'w-full max-w-64' : ''}`}>
         {!own && !grouped && <p className={`${sf} flex flex-wrap gap-x-1 text-[12px]/4 text-muted`}><span>Марина Волкова</span><span>Админ</span></p>}
-        <div className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : 'bg-[#d6d6e512]'} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
+        <div className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : 'bg-[#d6d6e512]'} ${ownVoice ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
           {message.reference && <ThreadReferenceCard value={message.reference} />}
           {message.text && <button type="button" aria-haspopup="dialog" onContextMenu={event => { event.preventDefault(); onActions(message, own) }} onClick={() => onActions(message, own)} className="block min-h-11 max-w-full text-left text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</button>}
           {message.clip && <ClipPlayer clip={message.clip} onVideoPlay={onVideoPlay} />}
           {message.attachment && <ThreadAttachment file={message.attachment} />}
           <div className="flex items-center justify-end gap-2">
-            {!message.text && <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={() => onActions(message, own)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>}
+            {!ownVoice && !message.text && <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={() => onActions(message, own)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>}
             <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>
           </div>
         </div>
