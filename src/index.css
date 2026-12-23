@@ -6,6 +6,11 @@
 @font-face { font-family: 'SF Pro Text:Regular'; src: url('/fonts/SF_Pro_Text-Regular.ttf') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
 @font-face { font-family: 'SF Pro Text:Medium'; src: url('/fonts/SF_Pro_Text-Medium.ttf') format('truetype'); font-style: normal; font-weight: 500; font-display: swap; }
 @font-face { font-family: 'SF Pro Text:Bold'; src: url('/fonts/SF_Pro_Text-Bold.ttf') format('truetype'); font-style: normal; font-weight: 700; font-display: swap; }
+@font-face { font-family: 'SF Pro Text:Light'; src: url('/fonts/SF_Pro_Text-Light.ttf') format('truetype'); font-style: normal; font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Noto Sans Math:Regular'; src: url('https://static.figma.com/font/NotoSansMath-Regular_1'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans Symbols2:Regular'; src: url('https://static.figma.com/font/NotoSansSymbols2-Regular_5'); font-style: normal; font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Noto Sans Symbols:Light'; src: url('https://static.figma.com/font/NotoSansSymbols-VF_2'); font-style: normal; font-weight: 300; font-display: swap; }
+@font-face { font-family: 'Noto Sans:Light'; src: url('https://static.figma.com/font/NotoSans-VF_3'); font-style: normal; font-weight: 300; font-display: swap; }
 @font-face { font-family: 'SF Pro Display:Bold'; src: url('/fonts/SF_Pro_Display-Bold.otf') format('opentype'); font-style: normal; font-weight: 700; font-display: swap; }
 @font-face { font-family: 'Roboto:Regular'; src: url('https://static.figma.com/font/Roboto_wdth_wght__3') format('truetype'); font-style: normal; font-weight: 400; font-display: swap; }
 

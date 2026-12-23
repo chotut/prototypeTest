@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 const assetPathPrefix = '/assets'
 const icons = {
+  back: 'dd73059ac96dc743.svg',
+  magnifier: 'd0f55b609eedd2f2.svg',
   next: 'bc9b82a212c67443.svg',
   open: 'da9bbb198226d000.svg',
   heart: 'b0a65a821c133df5.svg',
@@ -27,10 +29,15 @@ const news = [
 ] as const
 
 const topics = [
-  { id: 0, title: 'Как выбрать весло для долгих прогулок на сапе', likes: 486, replies: 2 },
-  { id: 1, title: 'Как держать равновесие на сапе в ветреную погоду: как поставить ноги и грести против ветра', likes: 0, replies: 0 },
-  { id: 2, title: 'Что взять с собой на первую прогулку на сапе', likes: 0, replies: 0 },
+  { id: 0, title: 'Как выбрать весло для долгих прогулок на сапе', likes: 486, replies: 24, unread: 4, date: 0 },
+  { id: 1, title: 'Как держать равновесие на сапе в ветреную погоду: как поставить ноги и грести против ветра', likes: 486, replies: 24, unread: 4, date: 1 },
+  { id: 2, title: 'Что взять с собой на первую прогулку на сапе', likes: 486, replies: 174, unread: 54, date: 2 },
+  { id: 3, title: 'Как держать курс на сапе: ведите весло вдоль борта и меняйте сторону, когда доска уходит с курса', likes: 486, replies: 24, unread: 4, date: 1 },
+  { id: 4, title: 'Как развернуться на сапе: опустите весло в воду у носа доски и проведите им широкой дугой к корме', likes: 486, replies: 24, unread: 4, date: 1 },
 ]
+const allTopics = [0, 1, 3, 4, 2].map(id => topics[id])
+const filters = ['Все', 'Непрочитанные', 'Активные'] as const
+type Filter = typeof filters[number]
 
 const events = [
   ['68430222dedf7ea3.png', 'Создаем суперапп Альфа-Банка', '11 сентября 19:00 – 20:30', 'БУДЕТ ЭФИР'],
@@ -104,7 +111,7 @@ function EventList({ onOpen }: { onOpen: (index: number) => void }) {
   )
 }
 
-type Surface = { kind: 'topics' | 'events' } | { kind: 'topic' | 'event' | 'news'; index: number }
+type Surface = { kind: 'events' } | { kind: 'topic' | 'event' | 'news'; index: number }
 type TopicState = { pinned: boolean; notifications: boolean; liked: boolean }
 const initialTopic = { pinned: false, notifications: true, liked: false }
 
@@ -155,9 +162,14 @@ export default function App() {
   const [settings, setSettings] = useState<Record<number, TopicState>>({})
   const [menu, setMenu] = useState<number | null>(null)
   const [surface, setSurface] = useState<Surface | null>(null)
+  const [showTopics, setShowTopics] = useState(false)
+  const [filter, setFilter] = useState<Filter>('Все')
+  const [query, setQuery] = useState('')
+  const [readTopics, setReadTopics] = useState<Record<number, boolean>>({})
   const [now, setNow] = useState(Date.now)
   const sampleTime = useRef(now)
   const feedRef = useRef<HTMLElement>(null)
+  const backRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -202,15 +214,82 @@ export default function App() {
     yesterday.toDateString() === previousDay.toDateString() ? 'вчера' : dateFormat.format(yesterday),
     '16.01.2007',
   ]
-  const dialogTitle = surface?.kind === 'topics' ? 'Обсуждения'
-    : surface?.kind === 'events' ? 'Ближайшие события'
+  const dialogTitle = surface?.kind === 'events' ? 'Ближайшие события'
     : surface?.kind === 'topic' ? topics[surface.index].title
     : surface?.kind === 'event' ? events[surface.index][1]
     : surface?.kind === 'news' ? news[surface.index][1] : ''
 
+  function openTopics() {
+    setMenu(null)
+    setQuery('')
+    setFilter('Все')
+    setShowTopics(true)
+  }
+
+  function closeTopics() {
+    setMenu(null)
+    setShowTopics(false)
+    requestAnimationFrame(() => feedRef.current?.querySelector<HTMLButtonElement>('[aria-label="Обсуждения: все"]')?.focus({ preventScroll: true }))
+  }
+
+  useEffect(() => {
+    if (showTopics) backRef.current?.focus({ preventScroll: true })
+  }, [showTopics])
+
+  const visibleTopics = allTopics.filter(topic =>
+    topic.title.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')) &&
+    (filter !== 'Непрочитанные' || !readTopics[topic.id]) &&
+    (filter !== 'Активные' || topic.date !== 2),
+  )
+
+  function renderTopics(items: typeof topics, full = false) {
+    return items.map(({ id, title, likes, replies, unread, date }, index) => {
+              const state = settings[id] ?? initialTopic
+              const opened = showTopics === full && menu === id
+              const shownLikes = (full || id === 0 ? likes : 0) + Number(state.liked)
+              const shownReplies = full ? replies : id === 0 ? 2 : 0
+              const shownUnread = readTopics[id] ? 0 : full ? unread : id === 0 ? 1 : 0
+              function openTopic() {
+                setMenu(null)
+                setReadTopics(current => ({ ...current, [id]: true }))
+                setSurface({ kind: 'topic', index: id })
+              }
+              return (
+                <article key={id} className={`relative text-[14px]/[18px] tracking-[-0.08px] ${full ? 'pt-4' : ''} ${index < items.length - 1 ? 'border-b border-[#e1e1f817] pb-4' : ''}`}>
+                  <div className="flex h-6 items-center gap-2 text-muted">
+                    <span>{times[date]}</span>
+                    {!state.notifications && <span aria-label="Уведомления отключены" role="img"><Icon name="mutedMark" /></span>}
+                    {state.pinned && <span aria-label="Закреплено" role="img"><Icon name="pinMark" /></span>}
+                  </div>
+                  <button ref={opened ? menuButton : null} aria-label={`Настройки обсуждения: ${title}`} aria-expanded={opened} aria-controls={opened ? 'discussion-options' : undefined} onClick={() => setMenu(opened ? null : id)} className={`absolute -right-3.5 grid size-11 place-items-center rounded-full ${full ? 'top-1.5' : '-top-2.5'}`}>
+                    <Icon name={opened ? 'moreActive' : 'more'} />
+                  </button>
+                  {full ? <button onClick={openTopic} className="block w-full py-0.5 text-left">{title}</button> : <p className="py-0.5">{title}</p>}
+                  <div className="mt-1.5 flex h-5 items-center gap-2 text-[13px]/4 tracking-normal text-muted">
+                    <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
+                      <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{shownLikes || null}
+                    </button>
+                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{shownReplies || null}</button>
+                    {shownUnread > 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+{shownUnread}</span>}
+                  </div>
+                  {opened && (
+                    <div ref={menuRef} id="discussion-options" role="group" aria-label="Настройки обсуждения" onBlur={event => {
+                      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== menuButton.current) setMenu(null)
+                    }} className={`absolute right-0 z-20 flex w-[251px] max-w-full flex-col gap-1 rounded-3xl bg-[#1e2b4414] p-2 shadow-[inset_0_5px_6px_-6px_#ffffff50] backdrop-blur-[4px] ${full ? 'top-10' : 'top-6'}`}>
+                      <SwitchRow icon="pin" label="Закреп" checked={state.pinned} onToggle={() => toggle(id, 'pinned')} />
+                      <SwitchRow icon="bell" label="Уведомления" checked={state.notifications} onToggle={() => toggle(id, 'notifications')} />
+                    </div>
+                  )}
+                </article>
+              )
+    })
+  }
+
+  const viewport = 'col-start-1 row-start-1 flex min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-[#121213] pb-28 [scroll-padding-block:16px_112px] [scrollbar-width:none] focus-visible:-outline-offset-2 [&>section]:shrink-0'
+
   return (
     <div lang="ru" className="grid min-h-dvh w-full grid-cols-[minmax(0,360px)] grid-rows-[min(100dvh,839px)] place-content-center bg-[#0d0d0e]">
-      <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" className="col-start-1 row-start-1 flex min-w-0 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#121213] pb-28 [scroll-padding-block:16px_112px] [scrollbar-width:none] focus-visible:-outline-offset-2 [&>section]:shrink-0">
+      <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" inert={showTopics} className={`${viewport} gap-2 ${showTopics ? 'invisible' : ''}`}>
         <h1 className="sr-only">Страница сообщества</h1>
         <section aria-label="Последние новости" className="overflow-hidden rounded-b-3xl bg-panel">
           <div tabIndex={0} aria-label="Лента новостей" className="flex snap-x gap-2 overflow-x-auto px-4 pb-6 [scroll-padding-inline:16px] [scrollbar-width:none]">
@@ -219,40 +298,9 @@ export default function App() {
         </section>
 
         <section className="rounded-3xl bg-panel px-4 pt-6 pb-4">
-          <SectionTitle title="Обсуждения" onAll={() => setSurface({ kind: 'topics' })} />
+          <SectionTitle title="Обсуждения" onAll={openTopics} />
           <div className="flex flex-col gap-4">
-            {topics.map(({ id, title, likes, replies }, index) => {
-              const state = settings[id] ?? initialTopic
-              const opened = menu === id
-              return (
-                <article key={id} className={`relative text-[14px]/[18px] tracking-[-0.08px] ${index < topics.length - 1 ? 'border-b border-[#e1e1f817] pb-4' : ''}`}>
-                  <div className="flex h-6 items-center gap-2 text-muted">
-                    <span>{times[id]}</span>
-                    {!state.notifications && <span aria-label="Уведомления отключены" role="img"><Icon name="mutedMark" /></span>}
-                    {state.pinned && <span aria-label="Закреплено" role="img"><Icon name="pinMark" /></span>}
-                  </div>
-                  <button ref={opened ? menuButton : null} aria-label={`Настройки обсуждения: ${title}`} aria-expanded={opened} aria-controls={opened ? 'discussion-options' : undefined} onClick={() => setMenu(opened ? null : id)} className="absolute -top-2.5 -right-3.5 grid size-11 place-items-center rounded-full">
-                    <Icon name={opened ? 'moreActive' : 'more'} />
-                  </button>
-                  <p className="py-0.5">{title}</p>
-                  <div className="mt-1.5 flex h-5 items-center gap-2 text-[13px]/4 tracking-normal text-muted">
-                    <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
-                      <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{likes + Number(state.liked) || null}
-                    </button>
-                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={() => setSurface({ kind: 'topic', index: id })} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{replies || null}</button>
-                    {id === 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+1</span>}
-                  </div>
-                  {opened && (
-                    <div ref={menuRef} id="discussion-options" role="group" aria-label="Настройки обсуждения" onBlur={event => {
-                      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== menuButton.current) setMenu(null)
-                    }} className="absolute top-6 right-0 z-20 flex w-[251px] max-w-full flex-col gap-1 rounded-3xl bg-[#1e2b4414] p-2 shadow-[inset_0_5px_6px_-6px_#ffffff50] backdrop-blur-[4px]">
-                      <SwitchRow icon="pin" label="Закреп" checked={state.pinned} onToggle={() => toggle(id, 'pinned')} />
-                      <SwitchRow icon="bell" label="Уведомления" checked={state.notifications} onToggle={() => toggle(id, 'notifications')} />
-                    </div>
-                  )}
-                </article>
-              )
-            })}
+            {renderTopics(topics.slice(0, 3))}
           </div>
         </section>
 
@@ -261,12 +309,33 @@ export default function App() {
           <EventList onOpen={index => setSurface({ kind: 'event', index })} />
         </section>
       </main>
-      <Toolbar onHome={() => feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />
+      {showTopics && (
+        <main aria-labelledby="topics-title" tabIndex={0} className={viewport}>
+          <header className="flex shrink-0 items-center gap-3 px-3 pt-[52px] pb-6">
+            <button ref={backRef} onClick={closeTopics} aria-label="Назад к сообществу" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
+            <h1 id="topics-title" className={`${medium} min-w-0 truncate pr-3 text-[26px]/8 tracking-[-0.38px]`}>Плаванье | Альфа-Спорт</h1>
+          </header>
+          <div className="sticky top-0 z-30 shrink-0 bg-[#121213] px-4 pb-1">
+            <label className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3 focus-within:outline-2 focus-within:outline-[#81b9ff]">
+              <Icon name="magnifier" />
+              <input type="search" value={query} onChange={event => { setMenu(null); setQuery(event.target.value) }} aria-label="Поиск обсуждений" placeholder="Поиск" className={`${sf} h-full min-w-0 flex-1 text-[14px]/[18px] placeholder:text-muted focus-visible:outline-none`} />
+            </label>
+            <div role="group" aria-label="Фильтры обсуждений" className="mt-3 flex flex-wrap gap-x-2 gap-y-3">
+              {filters.map(label => (
+                <button key={label} aria-pressed={label === filter} onClick={() => { setMenu(null); setFilter(label) }} className={`${target} min-h-8 min-w-[52px] rounded-full px-3 text-[14px]/5 tracking-[-0.08px] ${label === filter ? 'bg-[#f2f3f5] text-[#212124]' : 'bg-[#d6d6e512] text-ink'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <section aria-label="Список обсуждений" className="px-4">
+            {visibleTopics.length ? renderTopics(visibleTopics, true) : <p role="status" className="py-6 text-[14px]/5 text-muted">{query.trim() ? 'Ничего не найдено' : 'Нет обсуждений в этой категории'}</p>}
+          </section>
+        </main>
+      )}
+      <Toolbar onHome={() => showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
-        {surface.kind === 'topics' && <ul className="divide-y divide-[#e1e1f817]">
-          {topics.map(({ id, title }) => <li key={id}><button onClick={() => setSurface({ kind: 'topic', index: id })} className="flex min-h-11 w-full items-center gap-2 py-2 text-left text-[14px]/5">{settings[id]?.pinned && <Icon name="pinMark" />}{title}</button></li>)}
-        </ul>}
         {surface.kind === 'topic' && <p className="text-[14px]/5 text-muted">{topics[surface.index].replies ? 'Комментарии не загружены в прототип.' : 'Комментариев пока нет.'}</p>}
         {surface.kind === 'news' && <><Image key={surface.index} file={news[surface.index][0]} className="aspect-video w-full rounded-2xl object-cover" /><p className="mt-4 text-[14px]/5 text-muted">25 ноября • Маркетинг</p></>}
         {surface.kind === 'event' && <><Image key={surface.index} file={events[surface.index][0]} className="aspect-video w-full rounded-2xl object-cover" /><p className="mt-4 text-[14px]/5 text-muted">{events[surface.index][2]}</p></>}
