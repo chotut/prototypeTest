@@ -375,6 +375,23 @@ function useThreadRecorder() {
   return { state, kind, elapsed, clip, stream, error, setError, start, stop, discard, lock: () => setState('locked') }
 }
 
+const centeredRecorderAsset = 'absolute left-1/2 top-1/2 -translate-1/2 max-w-none'
+
+function VoiceTrashIcon() {
+  return <span aria-hidden="true" className="relative grid size-10 place-items-center">
+    <Image file="8030138246fa9e26.svg" className={centeredRecorderAsset} />
+    <span className="relative"><Icon name="trash" /></span>
+  </span>
+}
+
+function VoiceDiscardMic() {
+  return <span aria-hidden="true" className="relative grid size-[52px] place-items-center">
+    <Image file="ac31d8579a492559.svg" className={centeredRecorderAsset} />
+    <Image file="801f7004bbc9ccc4.svg" className={centeredRecorderAsset} />
+    <span className="relative"><Icon name="flyingMic" /></span>
+  </span>
+}
+
 function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useThreadRecorder>; onSend: (clip: ThreadClip) => void }) {
   const { state, kind, elapsed, clip, stream, stop, discard } = recorder
   const camera = useRef<HTMLVideoElement>(null)
@@ -384,12 +401,13 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
   const swiped = useRef(false)
   const [dragX, setDragX] = useState(0)
   const [flight, setFlight] = useState({ x: 0, scale: 1 })
+  const showingDiscardTarget = kind === 'audio' && dragX > 16
   useEffect(() => {
     if (camera.current) camera.current.srcObject = stream ?? null
   }, [stream])
   useEffect(() => { primary.current?.focus({ preventScroll: true }) }, [state])
   function discardVoice(distance = 0) {
-    setFlight({ x: distance, scale: state === 'preview' ? 1 : 2.3 })
+    setFlight({ x: distance, scale: state === 'preview' || showingDiscardTarget ? 1 : 2.3 })
     setDragX(0)
     discard()
   }
@@ -428,21 +446,21 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
     setDragX(0)
   }
   const discardClick = () => kind === 'audio' ? discardVoice() : discard()
-  const circle = 'absolute left-1/2 top-1/2 -translate-1/2 max-w-none'
+  const circle = centeredRecorderAsset
   return <div className="relative z-20 mx-2 shrink-0" onKeyDown={event => {
     if ((event.key === 'Escape' || (event.key === 'Delete' && kind === 'audio')) && state !== 'discarded') { event.preventDefault(); discardClick() }
   }}>
     {state === 'discarded' ? <div role="status" className="relative flex h-14 items-center rounded-full bg-panel px-2">
-      <span className="relative grid size-10 place-items-center rounded-full motion-safe:animate-[voice-trash_360ms_ease-out_both]"><Image file="8030138246fa9e26.svg" className={circle} /><span className="relative"><Icon name="trash" /></span></span>
+      <span className="motion-safe:animate-[voice-trash_360ms_ease-out_both]"><VoiceTrashIcon /></span>
       <span className="sr-only">Демозапись удалена</span>
       <span aria-hidden="true" className="pointer-events-none absolute top-1/2 hidden size-[52px] place-items-center motion-safe:grid motion-safe:animate-[voice-throw_360ms_cubic-bezier(0.33,0,0.75,0.7)_both]" style={{ '--voice-travel-start': `${32 + flight.x}px`, '--voice-start-scale': flight.scale } as CSSProperties}>
-        <Image file="ac31d8579a492559.svg" className={circle} /><Image file="801f7004bbc9ccc4.svg" className={circle} /><span className="relative"><Icon name="flyingMic" /></span>
+        <VoiceDiscardMic />
       </span>
     </div> : state === 'preview' && clip ? <>
       {clip.kind === 'audio' && <p role="status" className="sr-only">Демозапись без звука</p>}
       {clip.kind === 'video' && <ClipPlayer clip={clip} preview />}
       <div ref={bar} className="flex min-h-14 items-center gap-1.5 rounded-full bg-panel px-1.5">
-        <button type="button" aria-label="Удалить запись" className="relative grid size-11 shrink-0 place-items-center rounded-full" onClick={discardClick}><Image file="8030138246fa9e26.svg" className={circle} /><span className="relative"><Icon name="trash" /></span></button>
+        <button type="button" aria-label="Удалить запись" className="grid size-11 shrink-0 place-items-center rounded-full" onClick={discardClick}><VoiceTrashIcon /></button>
         <div className="min-w-0 flex-1 touch-pan-y" onPointerDown={event => { if (clip.kind === 'audio') beginSwipe(event, true) }} onPointerMove={moveSwipe} onPointerUp={finishSwipe} onPointerCancel={resetSwipe} onClickCapture={event => {
           if (event.detail && swiped.current) { event.stopPropagation(); swiped.current = false }
         }}>{clip.kind === 'audio' ? <ClipPlayer clip={clip} preview /> : <p className="text-sm">Видео · {mediaTime(clip.duration)}</p>}</div>
@@ -459,7 +477,7 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
         <button type="button" aria-label="Отменить запись" onClick={discardClick} className={`flex min-h-11 items-center justify-center gap-0.5 rounded-full px-1 font-roboto text-[13px]/5 tracking-[0.25px] ${state === 'requesting' ? '' : 'absolute left-[48%] -translate-x-1/2'} ${state === 'locked' ? 'text-[#0cc44d]' : 'text-muted'} ${dragX > 16 ? 'invisible' : ''}`} style={{ fontVariationSettings: '"wdth" 100' }}>
           {state === 'recording' && <Icon name="cancelSwipe" />}{state === 'recording' ? 'Влево — отмена' : 'Отмена'}
         </button>
-        {dragX > 16 && <span aria-hidden="true" className="pointer-events-none absolute left-2 grid size-10 place-items-center rounded-full"><Image file="8030138246fa9e26.svg" className={circle} /><span className="relative"><Icon name="trash" /></span></span>}
+        {showingDiscardTarget && <span className="pointer-events-none absolute left-2 z-10"><VoiceTrashIcon /></span>}
         {state !== 'requesting' && <div className="absolute right-0 top-[calc(50%+1px)] grid size-16 -translate-y-1/2 place-items-center">
           <button type="button" aria-label={state === 'recording' ? 'Зафиксировать запись' : 'Завершить зафиксированную запись'} onClick={state === 'recording' ? recorder.lock : () => stop()} className={`absolute bottom-[calc(50%+67px)] z-10 grid min-h-11 min-w-11 place-items-center rounded-full ${state === 'recording' ? 'bg-[#253528] py-2' : ''}`}>
             {state === 'recording' ? <><Icon name="lock" /><Icon name="swipeUp" /></> : <><Image file="4a208ea8619256ec.svg" className={circle} /><span className="relative"><Icon name="stop" /></span></>}
@@ -468,7 +486,7 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
             if (event.detail && swiped.current) { swiped.current = false; return }
             stop()
           }} onPointerDown={event => beginSwipe(event)} onPointerMove={kind === 'audio' ? moveSwipe : undefined} onPointerUp={finishSwipe} onPointerCancel={resetSwipe} onLostPointerCapture={() => { if (gesture.current) resetSwipe() }} className={`absolute left-1/2 top-1/2 grid -translate-1/2 touch-none select-none place-items-center rounded-full ${kind === 'audio' ? 'size-24' : 'size-14 bg-[#0cc44d]'}`}>
-            {kind === 'audio' ? <span className={`pointer-events-none absolute left-1/2 top-1/2 ${dragX === 0 ? 'motion-safe:transition-transform motion-safe:duration-150' : ''}`} style={{ transform: `translate(calc(-50% - ${dragX}px), -50%)` }}><Icon name="recordingButton" /></span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
+            {kind === 'audio' ? <span className={`pointer-events-none absolute left-1/2 top-1/2 ${dragX === 0 ? 'motion-safe:transition-transform motion-safe:duration-150' : ''}`} style={{ transform: `translate(calc(-50% - ${dragX}px), -50%)${showingDiscardTarget ? ' rotate(-20deg)' : ''}` }}>{showingDiscardTarget ? <VoiceDiscardMic /> : <Icon name="recordingButton" />}</span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
           </button>
         </div>}
       </div>
