@@ -59,6 +59,15 @@
     outline-offset: 2px;
   }
 
+  :where(input, select, textarea):focus-visible {
+    outline-color: var(--color-muted);
+  }
+
+  :where(input, textarea)::selection {
+    background: #49494f;
+    color: var(--color-ink);
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
