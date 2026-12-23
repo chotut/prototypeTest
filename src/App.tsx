@@ -497,7 +497,7 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
             if (event.detail && swiped.current) { swiped.current = false; return }
             stop()
           }} onPointerDown={event => beginSwipe(event)} onPointerMove={kind === 'audio' ? moveSwipe : undefined} onPointerUp={finishSwipe} onPointerCancel={resetSwipe} onLostPointerCapture={() => { if (gesture.current) resetSwipe() }} className={`absolute left-1/2 top-1/2 grid -translate-1/2 touch-none select-none place-items-center rounded-full ${kind === 'audio' ? 'size-24' : 'size-14 bg-[#0cc44d]'}`}>
-            {kind === 'audio' ? <span className={`pointer-events-none absolute left-1/2 top-1/2 ${dragX === 0 ? 'motion-safe:transition-transform motion-safe:duration-150' : ''}`} style={{ transform: `translate(calc(-50% - ${dragX}px), -50%)${showingDiscardTarget ? ' rotate(-20deg)' : ''}` }}>{showingDiscardTarget ? <VoiceDiscardMic /> : <Icon name="recordingButton" />}</span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
+            {kind === 'audio' ? <span className={`pointer-events-none absolute left-1/2 top-1/2 ${dragX === 0 ? 'motion-safe:transition-transform motion-safe:duration-150' : ''}`} style={{ transform: `translate(calc(-50% - ${dragX}px), -50%)${showingDiscardTarget ? ' rotate(-20deg)' : ''}` }}>{showingDiscardTarget ? <VoiceDiscardMic /> : <span className={`block ${dragX === 0 ? 'motion-safe:animate-[recording-pulse_1.6s_ease-in-out_infinite]' : ''}`}><Icon name="recordingButton" /></span>}</span> : <Icon name={state === 'locked' ? 'stop' : 'camera'} />}
           </button>
         </div>}
       </div>
