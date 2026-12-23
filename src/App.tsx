@@ -29,11 +29,11 @@ const news = [
 ] as const
 
 const topics = [
-  { id: 0, title: 'Как выбрать весло для долгих прогулок на сапе', likes: 486, replies: 24, unread: 4, date: 0 },
-  { id: 1, title: 'Как держать равновесие на сапе в ветреную погоду: как поставить ноги и грести против ветра', likes: 486, replies: 24, unread: 4, date: 1 },
-  { id: 2, title: 'Что взять с собой на первую прогулку на сапе', likes: 486, replies: 174, unread: 54, date: 2 },
-  { id: 3, title: 'Как держать курс на сапе: ведите весло вдоль борта и меняйте сторону, когда доска уходит с курса', likes: 486, replies: 24, unread: 4, date: 1 },
-  { id: 4, title: 'Как развернуться на сапе: опустите весло в воду у носа доски и проведите им широкой дугой к корме', likes: 486, replies: 24, unread: 4, date: 1 },
+  { id: 0, title: 'Как выбрать весло для долгих прогулок на сапе', likes: 486, replies: 2, unread: 1, date: 0 },
+  { id: 1, title: 'Как держать равновесие на сапе в ветреную погоду: как поставить ноги и грести против ветра', likes: 127, replies: 18, unread: 4, date: 1 },
+  { id: 2, title: 'Что взять с собой на первую прогулку на сапе', likes: 94, replies: 11, unread: 0, date: 2 },
+  { id: 3, title: 'Где покататься на сапе в выходные? Делимся маршрутами без сильного течения', likes: 63, replies: 27, unread: 7, date: 1 },
+  { id: 4, title: 'Как хранить надувной сап зимой: сдуть полностью или оставить немного воздуха?', likes: 38, replies: 9, unread: 2, date: 1 },
 ]
 const allTopics = [0, 1, 3, 4, 2].map(id => topics[id])
 const filters = ['Все', 'Непрочитанные', 'Активные'] as const
@@ -238,7 +238,7 @@ export default function App() {
 
   const visibleTopics = allTopics.filter(topic =>
     topic.title.toLocaleLowerCase('ru').includes(query.trim().toLocaleLowerCase('ru')) &&
-    (filter !== 'Непрочитанные' || !readTopics[topic.id]) &&
+    (filter !== 'Непрочитанные' || (topic.unread > 0 && !readTopics[topic.id])) &&
     (filter !== 'Активные' || topic.date !== 2),
   )
 
@@ -246,9 +246,8 @@ export default function App() {
     return items.map(({ id, title, likes, replies, unread, date }, index) => {
               const state = settings[id] ?? initialTopic
               const opened = showTopics === full && menu === id
-              const shownLikes = (full || id === 0 ? likes : 0) + Number(state.liked)
-              const shownReplies = full ? replies : id === 0 ? 2 : 0
-              const shownUnread = readTopics[id] ? 0 : full ? unread : id === 0 ? 1 : 0
+              const shownLikes = likes + Number(state.liked)
+              const shownUnread = readTopics[id] ? 0 : unread
               function openTopic() {
                 setMenu(null)
                 setReadTopics(current => ({ ...current, [id]: true }))
@@ -269,7 +268,7 @@ export default function App() {
                     <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
                       <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{shownLikes || null}
                     </button>
-                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{shownReplies || null}</button>
+                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{replies || null}</button>
                     {shownUnread > 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+{shownUnread}</span>}
                   </div>
                   {opened && (
