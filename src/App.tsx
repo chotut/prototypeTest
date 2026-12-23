@@ -124,7 +124,7 @@ function DetailDialog({ children, title, onClose }: { children: ReactNode; title
     return () => element?.close()
   }, [])
   return (
-    <dialog ref={dialog} aria-labelledby="detail-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[85dvh] w-[calc(100%-32px)] max-w-[328px] rounded-3xl bg-panel p-0 text-ink backdrop:bg-black/60">
+    <dialog ref={dialog} aria-labelledby="detail-title" onCancel={event => { event.preventDefault(); onClose() }} onClick={event => { if (event.target === event.currentTarget) onClose() }} className="m-auto max-h-[min(85dvh,713px)] w-[calc(100%-32px)] max-w-[328px] rounded-3xl bg-panel p-0 text-ink backdrop:bg-black/60">
       <div className="p-5">
         <header className="mb-4 flex items-center justify-between gap-3">
           <h2 id="detail-title" className={`${medium} text-[18px]/6`}>{title}</h2>
@@ -136,11 +136,11 @@ function DetailDialog({ children, title, onClose }: { children: ReactNode; title
   )
 }
 
-function Toolbar() {
-  const slot = 'grid size-12 shrink-0 place-items-center'
+function Toolbar({ onHome }: { onHome: () => void }) {
+  const slot = 'grid h-12 w-12 min-w-0 place-items-center'
   return (
-    <div className="fixed bottom-[max(32px,env(safe-area-inset-bottom))] left-1/2 z-10 flex h-16 -translate-x-1/2 items-center gap-1 rounded-full border border-[#29292c] bg-black/60 px-2 backdrop-blur-[3px] min-[335px]:gap-2 min-[335px]:px-3" aria-label="Панель сообщества" role="group">
-      <button className={`${slot} rounded-full transition-colors duration-200 hover:bg-white/10`} aria-label="К началу ленты" onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })}><Icon name="home" /></button>
+    <div className="col-start-1 row-start-1 z-10 mb-[max(32px,env(safe-area-inset-bottom))] flex h-16 max-w-full items-center gap-1 self-end justify-self-center rounded-full border border-[#29292c] bg-black/60 px-2 backdrop-blur-[3px] min-[335px]:gap-2 min-[335px]:px-3" aria-label="Панель сообщества" role="group">
+      <button className={`${slot} min-w-11 rounded-full transition-colors duration-200 hover:bg-white/10`} aria-label="К началу ленты" onClick={onHome}><Icon name="home" /></button>
       <span className={slot} aria-hidden="true"><Icon name="search" /></span>
       <span className="relative h-[53px] w-[55px] shrink-0 overflow-hidden rounded-[33px]" aria-hidden="true">
         <Image file="f7f364f1f60f4ae6.png" className="absolute top-[-0.1%] left-[-7.46%] h-[109.43%] w-[113.38%] max-w-none" />
@@ -157,6 +157,7 @@ export default function App() {
   const [surface, setSurface] = useState<Surface | null>(null)
   const [now, setNow] = useState(Date.now)
   const sampleTime = useRef(now)
+  const feedRef = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -209,8 +210,8 @@ export default function App() {
     : surface?.kind === 'news' ? news[surface.index][1] : ''
 
   return (
-    <div lang="ru" className="min-h-dvh w-full">
-      <main className="grid grid-cols-[minmax(0,360px)] justify-center gap-2 pb-28">
+    <div lang="ru" className="grid min-h-dvh w-full grid-cols-[minmax(0,360px)] grid-rows-[min(100dvh,839px)] place-content-center bg-[#0d0d0e]">
+      <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" className="col-start-1 row-start-1 flex min-w-0 flex-col gap-2 overflow-x-hidden overflow-y-auto overscroll-contain bg-[#121213] pb-28 [scroll-padding-block:16px_112px] [scrollbar-width:none] focus-visible:-outline-offset-2 [&>section]:shrink-0">
         <h1 className="sr-only">Страница сообщества</h1>
         <section aria-label="Последние новости" className="overflow-hidden rounded-b-3xl bg-panel">
           <div tabIndex={0} aria-label="Лента новостей" className="flex snap-x gap-2 overflow-x-auto px-4 pb-6 [scroll-padding-inline:16px] [scrollbar-width:none]">
@@ -261,7 +262,7 @@ export default function App() {
           <EventList onOpen={index => setSurface({ kind: 'event', index })} />
         </section>
       </main>
-      <Toolbar />
+      <Toolbar onHome={() => feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
         {surface.kind === 'topics' && <ul className="divide-y divide-[#e1e1f817]">
