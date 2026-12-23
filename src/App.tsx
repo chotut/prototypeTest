@@ -674,6 +674,7 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
   const [messageKeyboard, setMessageKeyboard] = useState(false)
   const [attachment, setAttachment] = useState<File>()
   const [note, setNote] = useState('')
+  const [deletedMessageId, setDeletedMessageId] = useState<string>()
   const [options, setOptions] = useState(false)
   const [attachMenu, setAttachMenu] = useState(false)
   const [stickerMenu, setStickerMenu] = useState(false)
@@ -779,6 +780,11 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
     const timer = window.setTimeout(() => setVideoToast(undefined), 3000)
     return () => window.clearTimeout(timer)
   }, [videoToast])
+  useEffect(() => {
+    if (!deletedMessageId) return
+    const timer = window.setTimeout(() => setDeletedMessageId(undefined), 2000)
+    return () => window.clearTimeout(timer)
+  }, [deletedMessageId])
 
   return (
     <main aria-labelledby="thread-title" className={`relative col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-x-clip bg-[#121213] ${keyboardOpen ? '' : 'pb-[104px]'}`}>
@@ -831,6 +837,12 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
         <Icon name="videoToast" /><span role="status" className={`${sf} flex min-w-0 flex-1 flex-wrap gap-x-2 py-2 text-xs`}>{videoToast.author}<span className="text-muted">в {videoToast.time}</span></span>
         <button type="button" aria-label="Скрыть сведения о видео" onClick={() => setVideoToast(undefined)} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="close" /></button>
       </div>}
+      <div role="status" className="pointer-events-none relative z-30 shrink-0">
+        {deletedMessageId && <div className="absolute bottom-2 left-1/2 flex min-h-10 w-max max-w-[calc(100%-16px)] -translate-x-1/2 items-center gap-1.5 rounded-[32px] bg-[#121213e0] py-2 pr-4 pl-2 font-alfa text-[14px]/5 text-[#fffffff0] backdrop-blur-[4px]">
+          <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#17d055]"><Image file="b229e89eb6388c80.svg" /></span>
+          <span>Сообщение удалено</span>
+        </div>}
+      </div>
       {recorder.state !== 'idle' ? <ThreadRecorder recorder={recorder} onSend={clip => {
         onSend({ text: draft.trim(), attachment, clip, reference, time: threadTime() })
         setReference(undefined); setDraft(''); setAttachment(undefined)
@@ -902,7 +914,7 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
       {selected && <MessageActions selected={selected} topicId={topic.id} onClose={() => setSelected(undefined)} onDelete={id => {
         setSelected(undefined)
         onDelete(id)
-        setNote('Сообщение удалено')
+        setDeletedMessageId(id)
         requestAnimationFrame(() => transcript.current?.focus({ preventScroll: true }))
       }} onReference={value => {
         setSelected(undefined); setReference(value)
