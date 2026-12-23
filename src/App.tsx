@@ -158,6 +158,8 @@ function Toolbar({ onHome }: { onHome: () => void }) {
   )
 }
 
+const keyboardRows = ['йцукенгшщзх', 'фывапролджэ', 'ячсмитьбю']
+
 export default function App() {
   const [settings, setSettings] = useState<Record<number, TopicState>>({})
   const [menu, setMenu] = useState<number | null>(null)
@@ -165,11 +167,14 @@ export default function App() {
   const [showTopics, setShowTopics] = useState(false)
   const [filter, setFilter] = useState<Filter>('Все')
   const [query, setQuery] = useState('')
+  const [searchKeyboard, setSearchKeyboard] = useState(false)
   const [readTopics, setReadTopics] = useState<Record<number, boolean>>({})
   const [now, setNow] = useState(Date.now)
   const sampleTime = useRef(now)
   const feedRef = useRef<HTMLElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const keyboardRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
   const menuButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
@@ -228,8 +233,31 @@ export default function App() {
 
   function closeTopics() {
     setMenu(null)
+    setSearchKeyboard(false)
     setShowTopics(false)
     requestAnimationFrame(() => feedRef.current?.querySelector<HTMLButtonElement>('[aria-label="Обсуждения: все"]')?.focus({ preventScroll: true }))
+  }
+
+  function openSearchKeyboard() {
+    const nativeKeyboard = navigator.maxTouchPoints > 0 && /Android|iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+    if (!nativeKeyboard) setSearchKeyboard(true)
+  }
+
+  function closeSearchKeyboard() {
+    setSearchKeyboard(false)
+    searchRef.current?.blur()
+  }
+
+  function typeSearchKey(key: string) {
+    const input = searchRef.current
+    if (!input) return
+    const start = input.selectionStart ?? query.length
+    const end = input.selectionEnd ?? start
+    const from = key === '⌫' && start === end ? Math.max(0, start - 1) : start
+    const insert = key === '⌫' ? '' : key
+    setQuery(query.slice(0, from) + insert + query.slice(end))
+    const cursor = from + insert.length
+    requestAnimationFrame(() => input.setSelectionRange(cursor, cursor))
   }
 
   useEffect(() => {
@@ -309,7 +337,7 @@ export default function App() {
         </section>
       </main>
       {showTopics && (
-        <main aria-labelledby="topics-title" tabIndex={0} className={`${viewport} [scroll-padding-block-start:132px]`}>
+        <main aria-labelledby="topics-title" tabIndex={0} className={`${viewport} [scroll-padding-block-start:132px] ${searchKeyboard ? 'pb-60 [scroll-padding-block-end:240px]' : ''}`}>
           <header className="sticky top-0 z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-3 pt-[52px] pb-6">
               <button ref={backRef} onClick={closeTopics} aria-label="Назад к сообществу" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
@@ -319,7 +347,14 @@ export default function App() {
           <div className="shrink-0 px-4 pb-1">
             <label className="flex h-10 items-center gap-2 rounded-full bg-[#e1e1f817] px-3 focus-within:outline-2 focus-within:outline-[#81b9ff]">
               <Icon name="magnifier" />
-              <input type="search" value={query} onChange={event => { setMenu(null); setQuery(event.target.value) }} aria-label="Поиск обсуждений" placeholder="Поиск обсуждений" className={`${sf} h-full min-w-0 flex-1 text-[14px]/[18px] placeholder:text-muted focus-visible:outline-none`} />
+              <input ref={searchRef} type="text" role="searchbox" inputMode="search" enterKeyHint="search" autoComplete="off" value={query} onFocus={openSearchKeyboard} onClick={openSearchKeyboard} onBlur={event => {
+                if (!keyboardRef.current?.contains(event.relatedTarget)) setSearchKeyboard(false)
+              }} onKeyDown={event => {
+                if ((event.key === 'Enter' || event.key === 'Escape') && !event.nativeEvent.isComposing) {
+                  event.preventDefault()
+                  closeSearchKeyboard()
+                }
+              }} onChange={event => { setMenu(null); setQuery(event.target.value) }} aria-label="Поиск обсуждений" placeholder="Поиск обсуждений" className={`${sf} h-full min-w-0 flex-1 text-[14px]/[18px] placeholder:text-muted focus-visible:outline-none`} />
             </label>
             <div role="group" aria-label="Фильтры обсуждений" className="mt-3 flex flex-wrap gap-x-2 gap-y-3">
               {filters.map(label => (
@@ -334,7 +369,25 @@ export default function App() {
           </section>
         </main>
       )}
-      <Toolbar onHome={() => showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />
+      {showTopics && searchKeyboard ? (
+        <div ref={keyboardRef} role="group" aria-label="Экранная клавиатура" onMouseDown={event => event.preventDefault()} onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== searchRef.current) setSearchKeyboard(false)
+        }} onKeyDown={event => {
+          if (event.key === 'Escape') closeSearchKeyboard()
+        }} className="col-start-1 row-start-1 z-40 flex w-full flex-col gap-1.5 self-end border-t border-white/10 bg-[#242426] px-1.5 pt-2 pb-[max(12px,env(safe-area-inset-bottom))]">
+          {keyboardRows.map((row, index) => (
+            <div key={row} className="flex gap-1">
+              {[...row, ...(index === 2 ? ['⌫'] : [])].map(key => (
+                <button type="button" key={key} aria-label={key === '⌫' ? 'Удалить символ' : key} onClick={() => typeSearchKey(key)} className="min-h-11 min-w-0 flex-1 rounded-md bg-[#404044] text-[16px] active:bg-[#626269]">{key}</button>
+              ))}
+            </div>
+          ))}
+          <div className="flex gap-1">
+            <button type="button" onClick={() => typeSearchKey(' ')} className="min-h-11 flex-1 rounded-md bg-[#404044] text-[14px]">Пробел</button>
+            <button type="button" onClick={closeSearchKeyboard} className="min-h-11 min-w-24 rounded-md bg-[#275da6] px-3 text-[14px]">Найти</button>
+          </div>
+        </div>
+      ) : <Toolbar onHome={() => showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />}
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
         {surface.kind === 'topic' && <p className="text-[14px]/5 text-muted">{topics[surface.index].replies ? 'Комментарии не загружены в прототип.' : 'Комментариев пока нет.'}</p>}
