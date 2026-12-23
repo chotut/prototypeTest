@@ -396,10 +396,10 @@ function VoiceTrashIcon() {
 }
 
 function VoiceDiscardMic() {
-  return <span aria-hidden="true" className="relative grid size-[52px] place-items-center">
+  return <span aria-hidden="true" className="relative block size-[52px]">
     <Image file="ac31d8579a492559.svg" className={centeredRecorderAsset} />
     <Image file="801f7004bbc9ccc4.svg" className={centeredRecorderAsset} />
-    <span className="relative"><Icon name="flyingMic" /></span>
+    <span className={centeredRecorderAsset}><Icon name="flyingMic" /></span>
   </span>
 }
 

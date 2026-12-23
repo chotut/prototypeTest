@@ -29,9 +29,9 @@
 
 @keyframes voice-throw {
   0% { left: calc(100% - var(--voice-travel-start)); transform: translate(-50%, -50%) scale(var(--voice-start-scale)); opacity: 1; }
-  45% { left: calc(50% - var(--voice-travel-start) / 2 + 14px); transform: translate(-50%, -65%) rotate(-20deg) scale(1); opacity: 1; }
-  86% { left: 28px; transform: translate(-50%, -56%) rotate(-35deg) scale(0.45); opacity: 1; }
-  100% { left: 28px; transform: translate(-50%, -50%) rotate(-35deg) scale(0.12); opacity: 0; }
+  45% { left: calc(50% - var(--voice-travel-start) / 2 + 14px); transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  86% { left: 28px; transform: translate(-50%, -50%) scale(0.45); opacity: 1; }
+  100% { left: 28px; transform: translate(-50%, -50%) scale(0.12); opacity: 0; }
 }
 
 @keyframes voice-trash {
