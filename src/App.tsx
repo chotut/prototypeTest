@@ -3,6 +3,11 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 const assetPathPrefix = '/assets'
 const icons = {
   back: 'dd73059ac96dc743.svg',
+  threadMore: 'f8c36cfcf94a4049.svg',
+  composerCircle: '0550f816ad5c1166.svg',
+  paperclip: '21b09b2df4a4eca8.svg',
+  sticker: 'a9e809c8c4a15f52.svg',
+  mic: '715a0036c13ddde2.svg',
   magnifier: 'd0f55b609eedd2f2.svg',
   next: 'bc9b82a212c67443.svg',
   open: 'da9bbb198226d000.svg',
@@ -36,6 +41,13 @@ const topics = [
   { id: 4, title: 'Как хранить надувной сап зимой: сдуть полностью или оставить немного воздуха?', likes: 38, replies: 9, unread: 2, date: 1 },
 ]
 const allTopics = [0, 1, 3, 4, 2].map(id => topics[id])
+const threadCopy = [
+  ['Какое весло легче?', 'Есть смысл брать разборное для долгих прогулок?', 'Сравни вес нескольких моделей прямо в магазине.', 'И проверь, удобно ли тебе держать рукоятку.'],
+  ['На порывах ветра начинаю раскачиваться. Как держать баланс?', 'А если ветер усиливается на середине маршрута?', 'Слегка согни колени и смотри вперёд, а не на нос доски.', 'Если стало неустойчиво, опустись на колени и возвращайся к берегу.'],
+  ['Собираюсь на первую прогулку. Что точно нужно взять?', 'Телефон можно убрать в обычный рюкзак?', 'Возьми спасжилет, воду и защиту от солнца.', 'Для телефона лучше гермочехол. Проверь прогноз и заранее сообщи близким маршрут.'],
+  ['Ищу спокойный маршрут на выходные, желательно без течения.', 'Хочется уложиться примерно в час.', 'Для начала подойдёт озеро или защищённая бухта, где разрешён выход на воду.', 'Держись ближе к берегу и проверь прогноз: даже на озере ветер может усилиться.'],
+  ['Где храните сап зимой и нужно ли полностью его сдувать?', 'Можно оставить в чехле до весны?', 'Сначала промой и полностью высуши доску.', 'Дальше ориентируйся на инструкцию производителя. Чехол держи в сухом месте без резких перепадов температуры.'],
+] as const
 const filters = ['Все', 'Непрочитанные', 'Активные'] as const
 type Filter = typeof filters[number]
 
@@ -111,7 +123,7 @@ function EventList({ onOpen }: { onOpen: (index: number) => void }) {
   )
 }
 
-type Surface = { kind: 'events' } | { kind: 'topic' | 'event' | 'news'; index: number }
+type Surface = { kind: 'events' } | { kind: 'event' | 'news'; index: number }
 type TopicState = { pinned: boolean; notifications: boolean; liked: boolean }
 const initialTopic = { pinned: false, notifications: true, liked: false }
 
@@ -158,6 +170,148 @@ function Toolbar({ onHome }: { onHome: () => void }) {
   )
 }
 
+type ThreadMessage = { text: string; time: string; attachment?: File }
+
+function ThreadAvatar({ community = false }: { community?: boolean }) {
+  const mask = community ? '7d1c34db832e19c5.svg' : 'e608f23c452bbd35.svg'
+  return (
+    <span className={`relative block shrink-0 mask-no-repeat ${community ? 'size-5' : 'size-8'}`} style={{ maskImage: `url(${assetPathPrefix}/${mask})` }}>
+      <Image file={community ? '9de250679d366322.png' : 'a36c721feabe90a9.png'} className="absolute inset-0 size-full object-cover" />
+      {community && <span className="pointer-events-none absolute -inset-[1.5px]"><Image file="2e680f59721d001b.svg" /></span>}
+    </span>
+  )
+}
+
+function ThreadBubble({ message, own = false, first = false, grouped = false }: { message: ThreadMessage; own?: boolean; first?: boolean; grouped?: boolean }) {
+  return (
+    <div className={`flex ${own ? 'justify-end pl-8' : grouped ? 'pr-8 pl-10' : 'gap-2 pr-8'}`}>
+      {!own && !grouped && <ThreadAvatar />}
+      <div className={`flex min-w-0 flex-col items-start gap-1 ${own || grouped || !first ? 'w-full max-w-64' : ''}`}>
+        {!own && !grouped && <p className={`${sf} flex flex-wrap gap-x-1 text-[12px]/4 text-muted`}><span>Марина Волкова</span><span>Админ</span></p>}
+        <div className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : 'bg-[#d6d6e512]'} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
+          {message.text && <p className="text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</p>}
+          {message.attachment && <ThreadAttachment file={message.attachment} />}
+          <p className={`${sf} mt-2 text-right text-[12px]/4 text-muted`}>{message.time}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ThreadAttachment({ file }: { file: File }) {
+  const [url, setUrl] = useState('')
+  useEffect(() => {
+    const localUrl = URL.createObjectURL(file)
+    setUrl(localUrl)
+    return () => URL.revokeObjectURL(localUrl)
+  }, [file])
+  return <a href={url || undefined} download={file.name} className="flex min-h-11 items-center text-[14px]/5 break-all underline">Вложение: {file.name}</a>
+}
+
+function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend }: {
+  topic: typeof topics[number]; time: string; settings: TopicState; messages: ThreadMessage[];
+  onBack: () => void; onToggle: (key: keyof TopicState) => void; onSend: (message: ThreadMessage) => void;
+}) {
+  const [draft, setDraft] = useState('')
+  const [attachment, setAttachment] = useState<File>()
+  const [note, setNote] = useState('')
+  const [options, setOptions] = useState(false)
+  const back = useRef<HTMLButtonElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  const optionGroup = useRef<HTMLDivElement>(null)
+  const filePicker = useRef<HTMLInputElement>(null)
+  const messageInput = useRef<HTMLInputElement>(null)
+  const transcript = useRef<HTMLDivElement>(null)
+  const copy = threadCopy[topic.id]
+  const hasDraft = Boolean(draft.trim() || attachment)
+
+  useEffect(() => { back.current?.focus({ preventScroll: true }) }, [])
+  useEffect(() => {
+    const scroll = transcript.current
+    if (scroll) scroll.scrollTop = scroll.scrollHeight
+  }, [messages.length])
+  useEffect(() => {
+    if (options) optionGroup.current?.querySelector('button')?.focus()
+  }, [options])
+
+  return (
+    <main aria-labelledby="thread-title" className="col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col bg-[#121213] pb-[104px]">
+      <header className="relative z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl" onBlur={event => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOptions(false)
+      }} onKeyDown={event => {
+        if (event.key === 'Escape' && options) {
+          setOptions(false)
+          more.current?.focus()
+        }
+      }}>
+        <div className="flex items-center gap-3 px-3 pt-[52px] pb-3 [@media(max-height:600px)]:pt-3">
+          <button ref={back} onClick={onBack} aria-label="Назад из ветки" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
+          <h1 id="thread-title" className={`${medium} flex-1 text-[26px]/8 tracking-[-0.38px]`}>Ветка</h1>
+          <button ref={more} type="button" aria-label="Настройки ветки" aria-expanded={options} aria-controls={options ? 'thread-options' : undefined} onClick={() => setOptions(!options)} className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="threadMore" /></button>
+        </div>
+        <div className="flex flex-col gap-0.5 px-3 pb-1">
+          <div className="flex h-6 items-center gap-2 text-[14px]/[18px] tracking-[-0.08px] text-muted">
+            <span>{time}</span>
+            {!settings.notifications && <span role="img" aria-label="Уведомления отключены"><Icon name="mutedMark" /></span>}
+            {settings.pinned && <span role="img" aria-label="Закреплено"><Icon name="pinMark" /></span>}
+          </div>
+          <p className="flex items-center gap-2 text-[13px]/4"><ThreadAvatar community />Плаванье | Альфа-Спорт</p>
+          <p className="text-[14px]/[18px] tracking-[-0.08px]">{topic.title}</p>
+        </div>
+        {options && <div id="thread-options" ref={optionGroup} role="group" aria-label="Настройки ветки" className="absolute top-25 right-3 grid w-[251px] max-w-[calc(100%-24px)] gap-1 rounded-3xl bg-[#1e2b444d] p-2 backdrop-blur-md [@media(max-height:600px)]:top-15">
+          <SwitchRow icon="pin" label="Закреп" checked={settings.pinned} onToggle={() => onToggle('pinned')} />
+          <SwitchRow icon="bell" label="Уведомления" checked={settings.notifications} onToggle={() => onToggle('notifications')} />
+        </div>}
+      </header>
+
+      <div ref={transcript} tabIndex={0} role="log" aria-label={`Сообщения: ${topic.title}`} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4 pt-4 pb-4 [scrollbar-width:none] focus-visible:-outline-offset-2">
+        <div className="mt-auto flex flex-col gap-4">
+          <p className="text-center text-[14px]/5 tracking-[-0.08px] text-muted">21 ноября</p>
+          <ThreadBubble first message={{ text: copy[0], time: '18:42' }} />
+          <ThreadBubble own message={{ text: copy[1], time: '18:44' }} />
+          <div className="grid gap-1">
+            <ThreadBubble message={{ text: copy[2], time: '18:45' }} />
+            <ThreadBubble grouped message={{ text: copy[3], time: '18:46' }} />
+          </div>
+          {messages.map((message, index) => <ThreadBubble key={index} own message={message} />)}
+        </div>
+      </div>
+      <form className="mx-2 shrink-0" onSubmit={event => {
+        event.preventDefault()
+        if (!hasDraft) return
+        onSend({ text: draft.trim(), attachment, time: new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit' }).format(new Date()) })
+        setDraft('')
+        setAttachment(undefined)
+        setNote('')
+        messageInput.current?.focus({ preventScroll: true })
+      }}>
+        {(attachment || note) && <div className="mb-1 flex items-center gap-2 rounded-xl bg-panel px-3 text-[14px]/5 text-muted">
+          <span role="status" className="min-w-0 flex-1 py-2 break-words">{attachment ? `Вложение: ${attachment.name}` : note}</span>
+          <button type="button" aria-label={attachment ? 'Удалить вложение' : 'Скрыть подсказку'} onClick={() => { setAttachment(undefined); setNote(''); messageInput.current?.focus() }} className="size-11 shrink-0 text-xl">×</button>
+        </div>}
+        <div className="flex items-center gap-2 rounded-full bg-panel p-1.5">
+          <input ref={filePicker} type="file" hidden onChange={event => {
+            const selected = event.target.files?.[0]
+            if (selected) { setAttachment(selected); setNote(''); messageInput.current?.focus() }
+            event.target.value = ''
+          }} />
+          <button type="button" aria-label="Прикрепить файл" onClick={() => filePicker.current?.click()} className="relative grid size-11 shrink-0 place-items-center rounded-full">
+            <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="paperclip" /></span>
+          </button>
+          <div className="flex h-10 min-w-0 flex-1 items-center rounded-full bg-[#121213] pl-4 pr-1">
+            <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted" style={{ fontVariationSettings: '"wdth" 100' }} />
+            <button type="button" aria-label="Добавить реакцию" onClick={() => { setDraft(current => `${current} 👍`.trimStart()); messageInput.current?.focus() }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
+          </div>
+          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#275da6] text-xl">↑</button>
+            : <button type="button" aria-label="Голосовое сообщение" onClick={() => setNote('Запись голосовых сообщений недоступна в прототипе.')} className="relative grid size-11 shrink-0 place-items-center rounded-full">
+              <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="mic" /></span>
+            </button>}
+        </div>
+      </form>
+    </main>
+  )
+}
+
 const keyboardRows = ['йцукенгшщзх', 'фывапролджэ', 'ячсмитьбю']
 
 export default function App() {
@@ -165,6 +319,8 @@ export default function App() {
   const [menu, setMenu] = useState<number | null>(null)
   const [surface, setSurface] = useState<Surface | null>(null)
   const [showTopics, setShowTopics] = useState(false)
+  const [threadId, setThreadId] = useState<number | null>(null)
+  const [threadMessages, setThreadMessages] = useState<Record<number, ThreadMessage[]>>({})
   const [filter, setFilter] = useState<Filter>('Все')
   const [query, setQuery] = useState('')
   const [searchKeyboard, setSearchKeyboard] = useState(false)
@@ -173,6 +329,7 @@ export default function App() {
   const sampleTime = useRef(now)
   const feedRef = useRef<HTMLElement>(null)
   const backRef = useRef<HTMLButtonElement>(null)
+  const threadTrigger = useRef<HTMLElement | null>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const keyboardRef = useRef<HTMLDivElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -220,7 +377,6 @@ export default function App() {
     '16.01.2007',
   ]
   const dialogTitle = surface?.kind === 'events' ? 'Ближайшие события'
-    : surface?.kind === 'topic' ? topics[surface.index].title
     : surface?.kind === 'event' ? events[surface.index][1]
     : surface?.kind === 'news' ? news[surface.index][1] : ''
 
@@ -236,6 +392,14 @@ export default function App() {
     setSearchKeyboard(false)
     setShowTopics(false)
     requestAnimationFrame(() => feedRef.current?.querySelector<HTMLButtonElement>('[aria-label="Обсуждения: все"]')?.focus({ preventScroll: true }))
+  }
+
+  function closeThread() {
+    setThreadId(null)
+    requestAnimationFrame(() => {
+      if (threadTrigger.current?.isConnected) threadTrigger.current.focus({ preventScroll: true })
+      else (showTopics ? backRef.current : feedRef.current)?.focus({ preventScroll: true })
+    })
   }
 
   function openSearchKeyboard() {
@@ -276,10 +440,12 @@ export default function App() {
               const opened = showTopics === full && menu === id
               const shownLikes = likes + Number(state.liked)
               const shownUnread = readTopics[id] ? 0 : unread
-              function openTopic() {
+              function openTopic(event: React.MouseEvent<HTMLButtonElement>) {
+                threadTrigger.current = event.currentTarget
                 setMenu(null)
+                closeSearchKeyboard()
                 setReadTopics(current => ({ ...current, [id]: true }))
-                setSurface({ kind: 'topic', index: id })
+                setThreadId(id)
               }
               return (
                 <article key={id} className={`relative text-[14px]/[18px] tracking-[-0.08px] ${full ? 'pt-4' : ''} ${index < items.length - 1 ? 'border-b border-[#e1e1f817] pb-4' : ''}`}>
@@ -291,12 +457,12 @@ export default function App() {
                   <button ref={opened ? menuButton : null} aria-label={`Настройки обсуждения: ${title}`} aria-expanded={opened} aria-controls={opened ? 'discussion-options' : undefined} onClick={() => setMenu(opened ? null : id)} className={`absolute -right-3.5 grid size-11 place-items-center rounded-full ${full ? 'top-1.5' : '-top-2.5'}`}>
                     <Icon name={opened ? 'moreActive' : 'more'} />
                   </button>
-                  {full ? <button onClick={openTopic} className="block w-full py-0.5 text-left">{title}</button> : <p className="py-0.5">{title}</p>}
+                  <button onClick={openTopic} className="block w-full py-0.5 text-left">{title}</button>
                   <div className="mt-1.5 flex h-5 items-center gap-2 text-[13px]/4 tracking-normal text-muted">
                     <button aria-label="Нравится" aria-pressed={state.liked} onClick={() => toggle(id, 'liked')} className="relative flex h-5 min-w-[16px] items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-[''] aria-pressed:text-[#ff6e60]">
                       <span className={state.liked ? 'brightness-125' : ''}><Icon name="heart" /></span>{shownLikes || null}
                     </button>
-                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{replies || null}</button>
+                    <button aria-label={`Открыть обсуждение: ${title}`} onClick={openTopic} className="relative flex h-5 items-center gap-1 after:absolute after:inset-y-[-12px] after:inset-x-[-4px] after:content-['']"><Icon name="comment" />{replies + (threadMessages[id]?.length ?? 0)}</button>
                     {shownUnread > 0 && <span className={`${medium} rounded-full bg-[#253528] px-2 py-0.5 text-[12px]/4 tracking-[0.19px] text-[#0cc44d]`}>+{shownUnread}</span>}
                   </div>
                   {opened && (
@@ -313,10 +479,11 @@ export default function App() {
   }
 
   const viewport = 'col-start-1 row-start-1 flex min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain bg-[#121213] pb-28 [scroll-padding-block:16px_112px] [scrollbar-width:none] focus-visible:-outline-offset-2 [&>section]:shrink-0'
+  const hideFeed = showTopics || threadId !== null
 
   return (
     <div lang="ru" className="grid min-h-dvh w-full grid-cols-[minmax(0,360px)] grid-rows-[min(100dvh,839px)] place-content-center bg-[#0d0d0e]">
-      <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" inert={showTopics} className={`${viewport} gap-2 ${showTopics ? 'invisible' : ''}`}>
+      <main ref={feedRef} tabIndex={0} aria-label="Страница сообщества" inert={hideFeed} className={`${viewport} gap-2 ${hideFeed ? 'invisible' : ''}`}>
         <h1 className="sr-only">Страница сообщества</h1>
         <section aria-label="Последние новости" className="overflow-hidden rounded-b-3xl bg-panel">
           <div tabIndex={0} aria-label="Лента новостей" className="flex snap-x gap-2 overflow-x-auto px-4 pb-6 [scroll-padding-inline:16px] [scrollbar-width:none]">
@@ -337,7 +504,7 @@ export default function App() {
         </section>
       </main>
       {showTopics && (
-        <main aria-labelledby="topics-title" tabIndex={0} className={`${viewport} [scroll-padding-block-start:132px] ${searchKeyboard ? 'pb-60 [scroll-padding-block-end:240px]' : ''}`}>
+        <main aria-labelledby="topics-title" tabIndex={0} inert={threadId !== null} className={`${viewport} [scroll-padding-block-start:132px] ${searchKeyboard ? 'pb-60 [scroll-padding-block-end:240px]' : ''} ${threadId !== null ? 'invisible' : ''}`}>
           <header className="sticky top-0 z-30 shrink-0 bg-[#121213]/80 backdrop-blur-xl">
             <div className="flex items-center gap-3 px-3 pt-[52px] pb-6">
               <button ref={backRef} onClick={closeTopics} aria-label="Назад к сообществу" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#e1e1f817] hover:bg-white/15"><Icon name="back" /></button>
@@ -369,7 +536,8 @@ export default function App() {
           </section>
         </main>
       )}
-      {showTopics && searchKeyboard ? (
+      {threadId !== null && <ThreadPage key={threadId} topic={topics[threadId]} time={times[topics[threadId].date]} settings={settings[threadId] ?? initialTopic} messages={threadMessages[threadId] ?? []} onBack={closeThread} onToggle={key => toggle(threadId, key)} onSend={message => setThreadMessages(current => ({ ...current, [threadId]: [...(current[threadId] ?? []), message] }))} />}
+      {showTopics && threadId === null && searchKeyboard ? (
         <div ref={keyboardRef} role="group" aria-label="Экранная клавиатура" onMouseDown={event => event.preventDefault()} onBlur={event => {
           if (!event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== searchRef.current) setSearchKeyboard(false)
         }} onKeyDown={event => {
@@ -387,10 +555,9 @@ export default function App() {
             <button type="button" onClick={closeSearchKeyboard} className="min-h-11 min-w-24 rounded-md bg-[#275da6] px-3 text-[14px]">Найти</button>
           </div>
         </div>
-      ) : <Toolbar onHome={() => showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />}
+      ) : <Toolbar onHome={() => threadId !== null ? closeThread() : showTopics ? closeTopics() : feedRef.current?.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })} />}
       {surface && <DetailDialog title={dialogTitle} onClose={() => setSurface(null)}>
         {surface.kind === 'events' && <EventList onOpen={index => setSurface({ kind: 'event', index })} />}
-        {surface.kind === 'topic' && <p className="text-[14px]/5 text-muted">{topics[surface.index].replies ? 'Комментарии не загружены в прототип.' : 'Комментариев пока нет.'}</p>}
         {surface.kind === 'news' && <><Image key={surface.index} file={news[surface.index][0]} className="aspect-video w-full rounded-2xl object-cover" /><p className="mt-4 text-[14px]/5 text-muted">25 ноября • Маркетинг</p></>}
         {surface.kind === 'event' && <><Image key={surface.index} file={events[surface.index][0]} className="aspect-video w-full rounded-2xl object-cover" /><p className="mt-4 text-[14px]/5 text-muted">{events[surface.index][2]}</p></>}
       </DetailDialog>}
