@@ -377,6 +377,13 @@ function useThreadRecorder() {
 
 const centeredRecorderAsset = 'absolute left-1/2 top-1/2 -translate-1/2 max-w-none'
 
+function ThreadSendIcon() {
+  return <span aria-hidden="true" className="relative grid size-10 place-items-center">
+    <Image file="801f7004bbc9ccc4.svg" className={centeredRecorderAsset} />
+    <span className="relative"><Icon name="send" /></span>
+  </span>
+}
+
 function VoiceTrashIcon() {
   return <span aria-hidden="true" className="relative grid size-10 place-items-center">
     <Image file="8030138246fa9e26.svg" className={centeredRecorderAsset} />
@@ -464,7 +471,7 @@ function ThreadRecorder({ recorder, onSend }: { recorder: ReturnType<typeof useT
         <div className="min-w-0 flex-1 touch-pan-y" onPointerDown={event => { if (clip.kind === 'audio') beginSwipe(event, true) }} onPointerMove={moveSwipe} onPointerUp={finishSwipe} onPointerCancel={resetSwipe} onClickCapture={event => {
           if (event.detail && swiped.current) { event.stopPropagation(); swiped.current = false }
         }}>{clip.kind === 'audio' ? <ClipPlayer clip={clip} preview /> : <p className="text-sm">Видео · {mediaTime(clip.duration)}</p>}</div>
-        <button ref={primary} type="button" aria-label="Отправить запись" className="relative grid size-11 shrink-0 place-items-center rounded-full" onClick={() => { onSend(clip); stop(true) }}><Image file="801f7004bbc9ccc4.svg" className={circle} /><span className="relative"><Icon name="send" /></span></button>
+        <button ref={primary} type="button" aria-label="Отправить запись" className="grid size-11 shrink-0 place-items-center rounded-full" onClick={() => { onSend(clip); stop(true) }}><ThreadSendIcon /></button>
       </div>
     </> : <>
       {kind === 'video' && stream && <video ref={camera} muted autoPlay playsInline aria-label="Предпросмотр камеры" className="mx-auto mb-2 size-40 rounded-full border-2 border-[#0cc44d] object-cover" />}
@@ -722,7 +729,7 @@ function ThreadPage({ topic, time, settings, messages, onBack, onToggle, onSend,
             <input ref={messageInput} aria-label="Сообщение" placeholder="Сообщение" value={draft} onChange={event => setDraft(event.target.value)} enterKeyHint="send" className="h-full w-full min-w-0 font-roboto text-[16px]/5 tracking-[0.15px] placeholder:text-muted" style={{ fontVariationSettings: '"wdth" 100' }} />
             <button type="button" aria-label="Стикеры" aria-expanded={stickerMenu} onClick={() => { setStickerMenu(!stickerMenu); setAttachMenu(false) }} className="grid size-11 shrink-0 place-items-center rounded-full"><Icon name="sticker" /></button>
           </div>
-          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full bg-[#0a9d3b]"><Icon name="send" /></button>
+          {hasDraft ? <button type="submit" aria-label="Отправить сообщение" className="grid size-11 shrink-0 place-items-center rounded-full"><ThreadSendIcon /></button>
             : <button ref={micButton} type="button" aria-label="Записать голосовое сообщение" title="Демозапись без микрофона" onClick={() => { setAttachMenu(false); setStickerMenu(false); void recorder.start('audio') }} className="relative grid size-11 shrink-0 place-items-center rounded-full">
               <span className="absolute"><Icon name="composerCircle" /></span><span className="relative"><Icon name="mic" /></span>
             </button>}
