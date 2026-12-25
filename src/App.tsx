@@ -580,14 +580,14 @@ function ThreadBubble({ message, messageId, own = false, first = false, grouped 
   const bubble = (
         <div ref={anchor} onClick={(ownVoice || ownVideo) && !preview ? event => {
           if (voiceActions.current && event.target instanceof Element && !event.target.closest('button, a')) open(voiceActions.current)
-        } : undefined} className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
+        } : undefined} className={ownVideo ? 'ml-auto max-w-full' : `max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
           {message.reference && <ThreadReferenceCard value={message.reference} />}
           {message.text && (preview
             ? <p className="min-h-11 max-w-full content-center text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</p>
             : <button type="button" aria-haspopup="dialog" onContextMenu={event => { event.preventDefault(); open(event.currentTarget) }} onClick={event => open(event.currentTarget)} className="block min-h-11 max-w-full text-left text-[16px]/5 tracking-[-0.24px] break-words whitespace-pre-wrap">{message.text}</button>)}
           {message.clip && <ClipPlayer clip={message.clip} onVideoEvent={onVideoEvent} />}
           {message.attachment && <ThreadAttachment file={message.attachment} />}
-          <div className="flex items-center justify-end gap-2">
+          <div className={`${ownVideo ? 'mt-1' : ''} flex items-center justify-end gap-2`}>
             {!ownVoice && !ownVideo && !message.text && (preview ? <span className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></span> : <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>)}
             {(ownVoice || ownVideo) && !message.text && !preview
               ? <button ref={voiceActions} type="button" aria-label={ownVoice ? 'Действия с голосовым сообщением' : 'Действия с видеосообщением'} aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className={`${target} ${sf} text-right text-[12px]/4 text-muted`}>{message.time}</button>
