@@ -914,7 +914,9 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
       </div>
       {mockVideoRecording && <>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40 bg-[#121213]/40 backdrop-blur-xl" />
-        <video src={`${assetPathPrefix}/thread-colleague-demo.mp4`} muted autoPlay loop playsInline aria-label="Предпросмотр записи" className="pointer-events-none absolute left-1/2 top-1/2 z-50 size-64 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0cc44d] object-cover" />
+        <div role="img" aria-label="Предпросмотр записи" className="pointer-events-none absolute left-1/2 top-1/2 z-50 size-64 -translate-x-1/2 -translate-y-1/2">
+          <Image file="35f149b1a9e19648.png" className="block size-full rounded-full border-2 border-[#0cc44d] object-cover" />
+        </div>
       </>}
       {recorder.state !== 'idle' ? <ThreadRecorder recorder={recorder} onSend={clip => {
         onSend({ text: draft.trim(), attachment, clip, reference, time: threadTime() })
