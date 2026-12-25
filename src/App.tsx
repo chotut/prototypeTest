@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 
-const assetPathPrefix = '/assets'
+const assetPathPrefix = `${import.meta.env.BASE_URL}assets`
 const icons = {
   back: 'dd73059ac96dc743.svg',
   threadMore: 'f8c36cfcf94a4049.svg',
@@ -207,10 +207,10 @@ type ThreadReference = { author: string; text: string; mode: 'reply' | 'quote' |
 type ThreadClip = { kind: 'audio'; duration: number } | ({ kind: 'video'; duration: number } & ({ blob: Blob } | { src: string; poster: string }))
 type VideoEvent = 'play' | 'pause' | 'time' | 'end'
 type VideoHandler = (event: VideoEvent, player: HTMLVideoElement) => void
-const colleagueVideo: ThreadClip = { kind: 'video', duration: 11, src: '/assets/thread-colleague-demo.mp4', poster: '/assets/35f149b1a9e19648.png' }
+const colleagueVideo: ThreadClip = { kind: 'video', duration: 11, src: `${assetPathPrefix}/thread-colleague-demo.mp4`, poster: `${assetPathPrefix}/35f149b1a9e19648.png` }
 
 function mockVideoClip(duration: number): ThreadClip {
-  return { kind: 'video', duration, src: '/assets/thread-colleague-demo.mp4', poster: '/assets/35f149b1a9e19648.png' }
+  return { kind: 'video', duration, src: `${assetPathPrefix}/thread-colleague-demo.mp4`, poster: `${assetPathPrefix}/35f149b1a9e19648.png` }
 }
 type ThreadMessage = { text: string; time: string; attachment?: File; reference?: ThreadReference; clip?: ThreadClip }
 type SentThreadMessage = ThreadMessage & { id: string }
@@ -914,7 +914,7 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
       </div>
       {mockVideoRecording && <>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-40 bg-[#121213]/40 backdrop-blur-xl" />
-        <video src="/assets/thread-colleague-demo.mp4" muted autoPlay loop playsInline aria-label="Предпросмотр записи" className="pointer-events-none absolute left-1/2 top-1/2 z-50 size-64 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0cc44d] object-cover" />
+        <video src={`${assetPathPrefix}/thread-colleague-demo.mp4`} muted autoPlay loop playsInline aria-label="Предпросмотр записи" className="pointer-events-none absolute left-1/2 top-1/2 z-50 size-64 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#0cc44d] object-cover" />
       </>}
       {recorder.state !== 'idle' ? <ThreadRecorder recorder={recorder} onSend={clip => {
         onSend({ text: draft.trim(), attachment, clip, reference, time: threadTime() })
