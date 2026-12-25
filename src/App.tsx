@@ -206,7 +206,8 @@ function Toolbar({ onHome }: { onHome: () => void }) {
 type ThreadReference = { author: string; text: string; mode: 'reply' | 'quote' | 'forward' }
 type ThreadClip = { kind: 'audio'; duration: number } | ({ kind: 'video'; duration: number } & ({ blob: Blob } | { src: string; poster: string }))
 type VideoEvent = 'play' | 'pause' | 'time' | 'end'
-type VideoHandler = (event: VideoEvent, player: HTMLVideoElement) => void
+type VideoController = { play: () => void; pause: () => void; paused: boolean; currentTime: number; duration: number }
+type VideoHandler = (event: VideoEvent, controller: VideoController) => void
 const colleagueVideo: ThreadClip = { kind: 'video', duration: 11, src: `${assetPathPrefix}/thread-colleague-demo.mp4`, poster: `${assetPathPrefix}/35f149b1a9e19648.png` }
 
 function mockVideoClip(duration: number): ThreadClip {
@@ -233,24 +234,29 @@ function ThreadReferenceCard({ value }: { value: ThreadReference }) {
 }
 
 function ClipPlayer({ clip, preview = false, onVideoEvent }: { clip: ThreadClip; preview?: boolean; onVideoEvent?: VideoHandler }) {
-  const [url, setUrl] = useState('')
+  const video = clip.kind === 'video'
   const [playing, setPlaying] = useState(false)
   const [elapsed, setElapsed] = useState(0)
-  const [failed, setFailed] = useState(false)
   const [hideOverlay, setHideOverlay] = useState(false)
-  const player = useRef<HTMLVideoElement>(null)
   const demoOffset = useRef(0)
+  const handler = useRef(onVideoEvent)
+  handler.current = onVideoEvent
+  const playState = useRef({ paused: true, currentTime: 0 })
+  const controller = useRef<VideoController | null>(null)
+  if (video && controller.current === null) {
+    controller.current = {
+      play: () => { playState.current.paused = false; setPlaying(true); handler.current?.('play', controller.current!) },
+      pause: () => { playState.current.paused = true; setPlaying(false); handler.current?.('pause', controller.current!) },
+      get paused() { return playState.current.paused },
+      get currentTime() { return playState.current.currentTime },
+      get duration() { return clip.duration },
+    }
+  }
   useEffect(() => {
-    if (clip.kind !== 'video' || !('blob' in clip)) return
-    const next = URL.createObjectURL(clip.blob)
-    setUrl(next)
-    return () => URL.revokeObjectURL(next)
-  }, [clip])
-  useEffect(() => {
-    if (clip.kind !== 'video' || !playing) { setHideOverlay(false); return }
+    if (!video || !playing) { setHideOverlay(false); return }
     const timer = window.setTimeout(() => setHideOverlay(true), 2000)
     return () => window.clearTimeout(timer)
-  }, [clip, playing])
+  }, [video, playing])
   useEffect(() => {
     if (clip.kind !== 'audio' || !playing) return
     const started = performance.now() - demoOffset.current * 1000
@@ -267,29 +273,37 @@ function ClipPlayer({ clip, preview = false, onVideoEvent }: { clip: ThreadClip;
     }, 50)
     return () => window.clearInterval(timer)
   }, [clip, playing])
-  const mediaProps = {
-    src: clip.kind === 'video' && 'src' in clip ? clip.src : url || undefined,
-    preload: 'metadata',
-    onPlay: (event: React.SyntheticEvent<HTMLVideoElement>) => { setPlaying(true); onVideoEvent?.('play', event.currentTarget) },
-    onPause: (event: React.SyntheticEvent<HTMLVideoElement>) => { setPlaying(false); onVideoEvent?.('pause', event.currentTarget) },
-    onEnded: (event: React.SyntheticEvent<HTMLVideoElement>) => { setPlaying(false); setElapsed(0); onVideoEvent?.('end', event.currentTarget) },
-    onTimeUpdate: (event: React.SyntheticEvent<HTMLVideoElement>) => onVideoEvent?.('time', event.currentTarget),
-    onError: () => setFailed(true),
-  }
-  if (failed) return <p role="status" className="text-sm text-muted">Не удалось воспроизвести запись.</p>
-  const video = clip.kind === 'video'
+  useEffect(() => {
+    if (!video || !playing) return
+    const started = performance.now() - demoOffset.current * 1000
+    const timer = window.setInterval(() => {
+      const position = (performance.now() - started) / 1000
+      playState.current.currentTime = position
+      if (position >= clip.duration) {
+        demoOffset.current = 0
+        playState.current.paused = true
+        playState.current.currentTime = 0
+        setPlaying(false)
+        handler.current?.('end', controller.current!)
+      } else {
+        demoOffset.current = position
+        handler.current?.('time', controller.current!)
+      }
+    }, 50)
+    return () => window.clearInterval(timer)
+  }, [video, playing, clip.duration])
   const toggle = () => {
     if (!video) { setPlaying(current => !current); return }
-    const element = player.current
-    if (!element) return
-    if (element.paused) void element.play().catch(() => setFailed(true))
-    else element.pause()
+    const current = controller.current
+    if (!current) return
+    if (current.paused) current.play()
+    else current.pause()
   }
   return <div className={video ? `relative mx-auto aspect-square w-40 max-w-full rounded-full bg-black ${preview ? 'mb-2' : ''}` : `flex min-w-0 items-center gap-1 ${preview ? 'h-10 rounded-full bg-[#0cc44d] px-1 pr-3 text-white' : ''}`}>
     {video ? <>
       <Image file="307b116312d9f249.svg" className="absolute left-1/2 top-1/2 max-w-none -translate-1/2" />
       <Image file="104e1f31cf4289e7.svg" className="absolute right-0 top-0 max-w-none" />
-      <video {...mediaProps} ref={player} playsInline poster={'poster' in clip ? clip.poster : undefined} className="absolute inset-[3px] size-[calc(100%-6px)] rounded-full object-cover" />
+      <Image file="35f149b1a9e19648.png" className="absolute inset-[3px] size-[calc(100%-6px)] rounded-full object-cover" />
     </> : null}
     {!video && !preview && <span className="sr-only">Демозапись без звука</span>}
     <button type="button" aria-label={playing ? 'Поставить на паузу' : video ? 'Воспроизвести видео' : 'Воспроизвести демозапись без звука'} onClick={toggle} className={`grid size-11 shrink-0 place-items-center rounded-full ${video ? 'group absolute inset-0 size-full' : preview ? 'w-9' : 'bg-black/60'}`}>
@@ -559,11 +573,12 @@ function ThreadBubble({ message, messageId, own = false, first = false, grouped 
   const anchor = useRef<HTMLDivElement>(null)
   const voiceActions = useRef<HTMLButtonElement>(null)
   const ownVoice = own && message.clip?.kind === 'audio'
+  const ownVideo = own && message.clip?.kind === 'video'
   function open(trigger: HTMLButtonElement) {
     if (anchor.current) onActions?.({ message, messageId, own, first, grouped, anchor: anchor.current, trigger })
   }
   const bubble = (
-        <div ref={anchor} onClick={ownVoice && !preview ? event => {
+        <div ref={anchor} onClick={(ownVoice || ownVideo) && !preview ? event => {
           if (voiceActions.current && event.target instanceof Element && !event.target.closest('button, a')) open(voiceActions.current)
         } : undefined} className={`max-w-full rounded-bl-2xl rounded-tl-2xl px-3 pt-3 pb-2 ${own ? 'ml-auto rounded-br-2xl bg-[#232d25]' : preview ? 'bg-[#202022]' : 'bg-[#d6d6e512]'} ${ownVoice || preview ? 'w-full' : ''} ${first ? 'rounded-br-2xl' : ''} ${!own && !first ? `w-full ${grouped ? 'rounded-tr-lg rounded-br-2xl' : 'rounded-tr-2xl rounded-br-lg'}` : ''}`}>
           {message.reference && <ThreadReferenceCard value={message.reference} />}
@@ -573,9 +588,9 @@ function ThreadBubble({ message, messageId, own = false, first = false, grouped 
           {message.clip && <ClipPlayer clip={message.clip} onVideoEvent={onVideoEvent} />}
           {message.attachment && <ThreadAttachment file={message.attachment} />}
           <div className="flex items-center justify-end gap-2">
-            {!ownVoice && !message.text && (preview ? <span className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></span> : <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>)}
-            {ownVoice && !message.text && !preview
-              ? <button ref={voiceActions} type="button" aria-label="Действия с голосовым сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className={`${target} ${sf} text-right text-[12px]/4 text-muted`}>{message.time}</button>
+            {!ownVoice && !ownVideo && !message.text && (preview ? <span className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></span> : <button type="button" aria-label="Действия с сообщением" aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className="grid size-11 place-items-center rounded-full"><Icon name="threadMore" /></button>)}
+            {(ownVoice || ownVideo) && !message.text && !preview
+              ? <button ref={voiceActions} type="button" aria-label={ownVoice ? 'Действия с голосовым сообщением' : 'Действия с видеосообщением'} aria-haspopup="dialog" onClick={event => open(event.currentTarget)} className={`${target} ${sf} text-right text-[12px]/4 text-muted`}>{message.time}</button>
               : <p className={`${sf} text-right text-[12px]/4 text-muted`}>{message.time}</p>}
           </div>
         </div>
@@ -716,7 +731,7 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
   const [selected, setSelected] = useState<SelectedMessage>()
   const [reference, setReference] = useState<ThreadReference>()
   const [videoToast, setVideoToast] = useState<{ author: string; time: string; remaining: number; playing: boolean }>()
-  const activeVideo = useRef<{ id: string; player: HTMLVideoElement } | null>(null)
+  const activeVideo = useRef<{ id: string; controller: VideoController } | null>(null)
   const [recordMode, setRecordMode] = useState<ThreadClip['kind']>('audio')
   const recordPress = useRef<{ timer: number; pointer?: number; x?: number; y?: number; key?: string } | null>(null)
   const recorder = useThreadRecorder()
@@ -813,20 +828,20 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
     const timer = window.setTimeout(() => setNote(''), 3500)
     return () => window.clearTimeout(timer)
   }, [note])
-  function updateVideo(id: string, author: string, time: string, duration: number, event: VideoEvent, player: HTMLVideoElement) {
+  function updateVideo(id: string, author: string, time: string, duration: number, event: VideoEvent, controller: VideoController) {
     if (event === 'play') {
-      if (activeVideo.current?.player !== player) activeVideo.current?.player.pause()
-      activeVideo.current = { id, player }
+      if (activeVideo.current?.controller !== controller) activeVideo.current?.controller.pause()
+      activeVideo.current = { id, controller }
     }
-    if (activeVideo.current?.player !== player) return
-    const length = Number.isFinite(player.duration) ? player.duration : duration
-    setVideoToast({ author, time, remaining: Math.max(0, Math.ceil(length - (event === 'end' ? 0 : player.currentTime))), playing: event === 'end' ? false : !player.paused })
+    if (activeVideo.current?.controller !== controller) return
+    const length = Number.isFinite(controller.duration) ? controller.duration : duration
+    setVideoToast({ author, time, remaining: Math.max(0, Math.ceil(length - (event === 'end' ? 0 : controller.currentTime))), playing: event === 'end' ? false : !controller.paused })
   }
 
   function closeVideo() {
     const current = activeVideo.current
     activeVideo.current = null
-    current?.player.pause()
+    current?.controller.pause()
     setVideoToast(undefined)
   }
   function pickAttachment(event: React.ChangeEvent<HTMLInputElement>) {
@@ -871,10 +886,10 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
         </div>}
         {videoToast && <div role="group" aria-label="Управление видеосообщением" className="absolute inset-x-3 top-full mt-1.5 flex h-9 items-center gap-1.5 rounded-full bg-[#262629] pl-1.5">
           <button type="button" aria-label={videoToast.playing ? 'Поставить видео на паузу' : 'Продолжить видео'} onClick={() => {
-            const player = activeVideo.current?.player
-            if (!player) return
-            if (player.paused) void player.play().catch(closeVideo)
-            else player.pause()
+            const controller = activeVideo.current?.controller
+            if (!controller) return
+            if (controller.paused) controller.play()
+            else controller.pause()
           }} className={`${target} flex shrink-0 items-center gap-1 rounded-full border border-[#36363a] py-0.5 pr-2 pl-1`}>
             <Icon name={videoToast.playing ? 'videoToast' : 'videoToastPlay'} /><span className="text-xs tabular-nums">{mediaTime(videoToast.remaining)}</span>
           </button>
@@ -900,10 +915,10 @@ function ThreadPage({ topic, time, settings, messages, deletedSamples, onBack, o
             <ThreadAvatar />
             <div className="flex min-w-0 flex-col items-start gap-1">
               <p className={`${sf} flex flex-wrap gap-x-1 text-xs text-muted`}><span>Марина Волкова</span><span>Админ</span></p>
-              <ClipPlayer clip={colleagueVideo} onVideoEvent={(event, player) => updateVideo('colleague', 'Марина Волкова', '18:42', colleagueVideo.duration, event, player)} />
+              <ClipPlayer clip={colleagueVideo} onVideoEvent={(event, controller) => updateVideo('colleague', 'Марина Волкова', '18:42', colleagueVideo.duration, event, controller)} />
             </div>
           </div>}
-          {messages.map(message => <ThreadBubble key={message.id} own messageId={message.id} message={message} onActions={openActions} onVideoEvent={(event, player) => updateVideo(message.id, message.reference?.mode === 'forward' ? message.reference.author : 'Вы', message.time, message.clip?.duration ?? 0, event, player)} />)}
+          {messages.map(message => <ThreadBubble key={message.id} own messageId={message.id} message={message} onActions={openActions} onVideoEvent={(event, controller) => updateVideo(message.id, message.reference?.mode === 'forward' ? message.reference.author : 'Вы', message.time, message.clip?.duration ?? 0, event, controller)} />)}
         </div>
       </div>
       <div role="status" className="pointer-events-none relative z-30 shrink-0">
